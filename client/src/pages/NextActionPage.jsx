@@ -14,6 +14,7 @@ export default function NextActionPage() {
   const [finishMessage, setFinishMessage] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [carryover, setCarryover] = useState([]);
   const closeStreamRef = useRef(null);
 
   useEffect(() => () => closeStreamRef.current?.(), []);
@@ -64,6 +65,7 @@ export default function NextActionPage() {
     try {
       const result = await submitDecision({ sessionId, decision });
       setProgress(result.progress);
+      setCarryover(result.carryover ?? []);
 
       if (result.card) {
         setCard(result.card);
@@ -86,6 +88,7 @@ export default function NextActionPage() {
     setCard(null);
     setProgress(null);
     setFinishMessage(null);
+    setCarryover([]);
     setError(null);
   }
 
@@ -117,6 +120,11 @@ export default function NextActionPage() {
         <section className="panel">
           <h2>{finishMessage}</h2>
           {progress && <p className="meta">오늘 {progress.done}개 했습니다</p>}
+          {carryover.length > 0 && (
+            <p className="note">
+              다음으로 넘긴 {carryover.length}개는 다시 시작할 때 미리 담아둘게요.
+            </p>
+          )}
           <button type="button" className="primary wide" onClick={handleReset}>
             다시 시작
           </button>

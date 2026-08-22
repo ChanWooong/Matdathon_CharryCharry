@@ -81,6 +81,14 @@ npm run dev
 | `GET` | `/api/sessions/:sessionId` | 세션 현황 + 현재 행동 카드 + 에이전트 기록 |
 | `GET` | `/api/sessions/:sessionId/events` | 에이전트 진행 상황 SSE 스트림 (`EventSource`) |
 | `POST` | `/api/sessions/:sessionId/decisions` | 반응 전달 → 다음 카드. body: `{ decision: "done" \| "later" \| "skip" }` |
+| `GET` | `/api/sessions/carryover/pending` | 지난 세션에서 미룬 작업 목록 |
+
+### "다음에"의 동작
+
+`later`를 누르면 그 작업은 **오늘 목록에서 통째로 빠지고** 다음 세션으로 이월됩니다.
+같은 세션 안에서 다시 돌아오지 않으므로 카드가 루프를 돌지 않고,
+다음에 할 일 고르기 화면을 열면 자동으로 목록에 담겨 있습니다.
+(해커톤 단계라 이월 기록은 서버 메모리에 보관되며 서버를 재시작하면 사라집니다.)
 
 ```bash
 curl http://localhost:8000/api/health

@@ -27,6 +27,11 @@ export function submitDecision({ sessionId, decision }) {
   });
 }
 
+// '다음에'로 넘겨둔 작업. 할 일을 담는 화면에서 미리 얹어준다.
+export function fetchCarryover() {
+  return request('/sessions/carryover/pending');
+}
+
 // 에이전트 진행 상황 SSE 구독. 정리 함수를 돌려준다.
 export function streamSession({ sessionId, onEvent, onError }) {
   const source = new EventSource(`${BASE_URL}/api/sessions/${sessionId}/events`);

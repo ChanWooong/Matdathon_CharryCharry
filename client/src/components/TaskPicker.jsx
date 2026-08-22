@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { fetchCarryover } from '../api/sessions.js';
 
 // 처음 온 사람이 빈 화면 앞에서 막히지 않도록 자주 나오는 일을 미리 깔아둔다.
 const SUGGESTIONS = [
@@ -20,6 +21,31 @@ export default function TaskPicker({ onSubmit, disabled }) {
   const [tasks, setTasks] = useState([]);
   const [draft, setDraft] = useState('');
   const [mode, setMode] = useState('sprint');
+  const [carryover, setCarryover] = useState([]);
+
+  // 지난번에 '다음에'로 넘긴 일은 다시 고를 필요 없이 미리 담아둔다.
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchCarryover()
+      .then((data) => {
+        if (cancelled) return;
+        const pending = data.tasks ?? [];
+        setCarryover(pending);
+        setTasks((prev) => {
+          const merged = [...prev];
+          pending.forEach((item) => {
+            if (!merged.includes(item.title)) merged.push(item.title);
+          });
+          return merged;
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function addTask(title) {
     const trimmed = title.trim();
@@ -43,12 +69,19 @@ export default function TaskPicker({ onSubmit, disabled }) {
   }
 
   const remaining = SUGGESTIONS.filter((item) => !tasks.includes(item));
+  const carriedTitles = new Set(carryover.map((item) => item.title));
 
   return (
     <div className="picker">
       <section className="panel">
         <h2>뭐가 밀려 있나요?</h2>
         <p className="hint">눌러서 담으세요. 순서는 상관없습니다.</p>
+
+        {carryover.length > 0 && (
+          <p className="carryover-note">
+            지난번에 미룬 {carryover.length}개를 미리 담아뒀습니다.
+          </p>
+        )}
 
         <div className="chips">
           {remaining.map((item) => (
@@ -84,7 +117,10 @@ export default function TaskPicker({ onSubmit, disabled }) {
           <ul className="task-list">
             {tasks.map((task) => (
               <li key={task}>
-                <span>{task}</span>
+                <span>
+                  {task}
+                  {carriedTitles.has(task) && <em className="tag">지난번에 미룸</em>}
+                </span>
                 <button
                   type="button"
                   className="remove"

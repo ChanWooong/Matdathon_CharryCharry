@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 from ..copilot import copilot_enabled
 from ..services.agent_tools import record_decision
+from ..services.carryover_store import defer_task
 from ..services.session_store import now_iso
 from .capture_agent import run_capture
 from .coach_agent import run_coach
@@ -76,8 +77,9 @@ def to_card(session: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def build_progress(session: dict[str, Any]) -> dict[str, int]:
-    # 최소 모드에서 뒤로 미뤄둔(parked) 행동은 오늘 몫이 아니므로 세지 않는다.
-    today_actions = [a for a in session['actions'] if a['status'] != 'parked']
+    # parked(최소 모드에서 접어둔 것)와 deferred('다음에'로 넘긴 것)는 오늘 몫이 아니다.
+    off_today = {'parked', 'deferred'}
+    today_actions = [a for a in session['actions'] if a['status'] not in off_today]
     done = [a for a in today_actions if a['status'] == 'done']
     remaining = [a for a in today_actions if a['status'] == 'pending']
 
@@ -121,6 +123,7 @@ async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
     round_index = 0
     rejected_task_ids: list[str] | None = None
     merged: list[dict[str, Any]] = []
+    plan_result: dict[str, Any] | None = None
 
     while round_index <= MAX_CRITIC_ROUNDS:
         trace(
@@ -138,7 +141,12 @@ async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
 
         # Planner(LLM)가 끝나야 추정할 행동이 생기므로 분해를 먼저 하고,
         # 추정은 fan-out으로 붙인다.
-        plan_result = await run_planner(session['tasks'], round_index, rejected_task_ids)
+        plan_result = await run_planner(
+            session['tasks'],
+            round_index,
+            rejected_task_ids,
+            previous_actions=plan_result['actions'] if plan_result else None,
+        )
 
         async def delayed(value: Any) -> Any:
             await asyncio.sleep(STEP_DELAY_SECONDS)
@@ -286,9 +294,25 @@ async def apply_decision(session: dict[str, Any], decision: str) -> dict[str, An
         action['status'] = 'done'
         session['skipStreak'] = 0
     elif decision == 'later':
-        # 같은 작업의 뒤로 미룬다. 순서를 뒤집어 다른 작업이 먼저 오게 한다.
-        action['order'] += 100
+        # 같은 세션에서 다시 돌리면 무한 루프처럼 느껴진다.
+        # 오늘 목록에서 통째로 빼고 다음 세션 목록에 얹어둔다.
+        deferred = 0
+        for candidate in session['actions']:
+            if candidate['taskId'] == action['taskId'] and candidate['status'] == 'pending':
+                candidate['status'] = 'deferred'
+                deferred += 1
+
+        defer_task(action['taskTitle'])
         session['skipStreak'] = 0
+        trace(
+            {
+                'type': 'agent',
+                'agent': 'Orchestrator',
+                'state': 'done',
+                'message': f"\"{action['taskTitle']}\" 오늘 목록에서 빼고 다음으로 넘겼습니다 "
+                f'(행동 {deferred}개)',
+            }
+        )
     elif decision == 'skip':
         session['skipStreak'] += 1
         action['status'] = 'skipped'

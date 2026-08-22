@@ -318,3 +318,19 @@ button.mode.selected {
   background: #1f6feb;
   transition: width 0.3s ease;
 }
+
+.carryover-note {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: #1f6feb;
+}
+
+.task-list .tag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #eaf1fb;
+  color: #1f6feb;
+  font-size: 11px;
+  font-style: normal;
+}
