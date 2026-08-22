@@ -73,8 +73,14 @@ export default function TaskPicker({ onSubmit, disabled }) {
 
   return (
     <div className="picker">
-      <section className="panel">
-        <h2>뭐가 밀려 있나요?</h2>
+      <section className="panel suggestion-panel">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">QUICK PINS</p>
+            <h2>뭐가 밀려 있나요?</h2>
+          </div>
+          <span>{remaining.length}개 추천</span>
+        </div>
         <p className="hint">눌러서 담으세요. 순서는 상관없습니다.</p>
 
         {carryover.length > 0 && (
@@ -83,8 +89,8 @@ export default function TaskPicker({ onSubmit, disabled }) {
           </p>
         )}
 
-        <div className="chips">
-          {remaining.map((item) => (
+        <div className="suggestion-board">
+          {remaining.map((item, index) => (
             <button
               key={item}
               type="button"
@@ -92,17 +98,20 @@ export default function TaskPicker({ onSubmit, disabled }) {
               onClick={() => addTask(item)}
               disabled={disabled}
             >
-              {item}
+              <span className="chip-number">{String(index + 1).padStart(2, '0')}</span>
+              <strong>{item}</strong>
+              <span className="pin-action" aria-hidden="true">+</span>
             </button>
           ))}
         </div>
 
         <form className="add-row" onSubmit={handleAdd}>
+          <span aria-hidden="true">⌕</span>
           <input
             type="text"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="직접 적기"
+            placeholder="보드에 직접 할 일 추가하기"
             disabled={disabled}
           />
           <button type="submit" disabled={disabled || draft.trim().length === 0}>
@@ -111,8 +120,9 @@ export default function TaskPicker({ onSubmit, disabled }) {
         </form>
       </section>
 
-      {tasks.length > 0 && (
-        <section className="panel">
+      <div className="picker-grid">
+        {tasks.length > 0 && (
+        <section className="panel selected-panel">
           <h2>담은 일 {tasks.length}개</h2>
           <ul className="task-list">
             {tasks.map((task) => (
@@ -134,9 +144,9 @@ export default function TaskPicker({ onSubmit, disabled }) {
             ))}
           </ul>
         </section>
-      )}
+        )}
 
-      <section className="panel">
+      <section className="panel mode-panel">
         <h2>지금 상태는요?</h2>
         <div className="modes">
           <button
@@ -159,6 +169,7 @@ export default function TaskPicker({ onSubmit, disabled }) {
           </button>
         </div>
       </section>
+      </div>
 
       <button
         type="button"

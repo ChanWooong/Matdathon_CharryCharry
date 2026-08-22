@@ -7,6 +7,7 @@ const ENERGY_LABEL = {
 export default function ActionCard({ card, progress, onDecision, busy }) {
   return (
     <section className="panel action">
+      <div className="action-pin" aria-hidden="true">NEXT</div>
       <p className="from">{card.taskTitle}</p>
       <h2 className="action-title">{card.title}</h2>
 
@@ -23,10 +24,10 @@ export default function ActionCard({ card, progress, onDecision, busy }) {
         <button type="button" className="primary" onClick={() => onDecision('done')} disabled={busy}>
           했음
         </button>
-        <button type="button" onClick={() => onDecision('later')} disabled={busy}>
+        <button type="button" className="later" onClick={() => onDecision('later')} disabled={busy}>
           다음에
         </button>
-        <button type="button" onClick={() => onDecision('skip')} disabled={busy}>
+        <button type="button" className="skip" onClick={() => onDecision('skip')} disabled={busy}>
           하기싫음
         </button>
       </div>

@@ -94,42 +94,62 @@ export default function NextActionPage() {
 
   return (
     <main className="app">
-      <header>
-        <h1>아맞다 해야해</h1>
-        <p className="subtitle">할 일을 관리하지 않습니다. 다음 하나만 골라줍니다.</p>
+      <header className="topbar">
+        <div className="brand-mark" aria-hidden="true">✓</div>
+        <div className="brand-copy">
+          <h1>아맞다 해야해</h1>
+          <p className="subtitle">할 일을 관리하지 않습니다. 다음 하나만 골라줍니다.</p>
+        </div>
       </header>
 
-      {error && <p className="error">{error}</p>}
+      <div className="page-shell">
+        {phase === 'picking' && (
+          <section className="hero">
+            <div className="hero-meta">
+              <p className="eyebrow">YOUR NEXT MOVE</p>
+              <span>ISSUE 01 / TODAY</span>
+            </div>
+            <h2>머릿속에 걸린 일을<br />전부 꺼내 놓으세요.</h2>
+            <div className="hero-footer">
+              <p>보드에 할 일을 모으면 AI 에이전트가 지금 시작할 단 하나를 골라드려요.</p>
+              <span className="hero-stamp" aria-hidden="true">ONE<br />THING<br />NOW</span>
+            </div>
+          </section>
+        )}
 
-      {(phase === 'card' || phase === 'finished') && <TodaySummary progress={progress} />}
+        {error && <p className="error">{error}</p>}
 
-      {phase === 'picking' && <TaskPicker onSubmit={handleSubmit} disabled={busy} />}
+        {(phase === 'card' || phase === 'finished') && <TodaySummary progress={progress} />}
 
-      {phase === 'processing' && <AgentTrace events={events} />}
+        {phase === 'picking' && <TaskPicker onSubmit={handleSubmit} disabled={busy} />}
 
-      {phase === 'card' && card && (
-        <>
-          <ActionCard card={card} progress={progress} onDecision={handleDecision} busy={busy} />
-          <button type="button" className="link" onClick={handleReset}>
-            처음부터 다시
-          </button>
-        </>
-      )}
+        {phase === 'processing' && <AgentTrace events={events} />}
 
-      {phase === 'finished' && (
-        <section className="panel">
-          <h2>{finishMessage}</h2>
-          {progress && <p className="meta">오늘 {progress.done}개 했습니다</p>}
-          {carryover.length > 0 && (
-            <p className="note">
-              다음으로 넘긴 {carryover.length}개는 다시 시작할 때 미리 담아둘게요.
-            </p>
-          )}
-          <button type="button" className="primary wide" onClick={handleReset}>
-            다시 시작
-          </button>
-        </section>
-      )}
+        {phase === 'card' && card && (
+          <>
+            <ActionCard card={card} progress={progress} onDecision={handleDecision} busy={busy} />
+            <button type="button" className="link" onClick={handleReset}>
+              처음부터 다시
+            </button>
+          </>
+        )}
+
+        {phase === 'finished' && (
+          <section className="panel finish-card">
+            <span className="finish-icon" aria-hidden="true">✓</span>
+            <h2>{finishMessage}</h2>
+            {progress && <p className="meta">오늘 {progress.done}개 했습니다</p>}
+            {carryover.length > 0 && (
+              <p className="note">
+                다음으로 넘긴 {carryover.length}개는 다시 시작할 때 미리 담아둘게요.
+              </p>
+            )}
+            <button type="button" className="primary wide" onClick={handleReset}>
+              다시 시작
+            </button>
+          </section>
+        )}
+      </div>
     </main>
   );
 }

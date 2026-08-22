@@ -76,7 +76,7 @@ graph TD
 
 ## 4. UX (단일 페이지, 3개 상태)
 
-1. **덤프 화면** — 큰 텍스트박스 하나. "머릿속을 비우세요"
+1. **할 일 보드** — Pinterest 스타일 추천 카드 또는 직접 입력으로 할 일을 담고 모드 선택
 2. **처리 중** — 에이전트 작업 과정 실시간 스트리밍:
    ```
    ✅ Capture — 6개 작업 인식
@@ -92,13 +92,13 @@ graph TD
 
 | 레이어 | 선택 |
 |--------|------|
-| 프론트 | React + Vite 단일 페이지 (반응형 웹) |
-| 백엔드 | 단일 API 서버 — **GitHub Copilot SDK**(모델 연결·스트리밍) + **Microsoft Agent Framework**(오케스트레이션·도구 호출) |
-| 배포 | Azure Container Apps |
-| 저장 | Azure Table Storage (작업 상태·거부 이력) |
-| 관찰성 | Application Insights (요청시간·완료율·에이전트별 지연 로깅) |
+| 프론트 | React + Vite 단일 페이지, 순수 CSS 카드 보드 UI |
+| 백엔드 | Python 3.12 + FastAPI — **GitHub Copilot SDK**(문장 생성) + **Microsoft Agent Framework**(에이전트 기반 처리) |
+| 개발 서버 | Vite `5173`, Uvicorn `8000` |
+| 배포 후보 | Azure Static Web Apps + Azure App Service |
+| 저장 | 해커톤 데모 단계에서는 서버 메모리 저장소 사용 |
 
-> Azure는 이 3개만 — 과잉 서비스 추가는 감점 요인이므로 배제.
+> 배포 환경은 Azure 서비스만 사용하며, 현재 저장 데이터는 서버 재시작 시 초기화된다.
 
 ## 6. 평가 기준 대응
 
@@ -106,7 +106,7 @@ graph TD
 |--------------------|------|
 | Copilot SDK + Agent Framework (25%) | 에이전트 6개 · 오케스트레이션 패턴 4종 · 도구 호출 · 스트리밍 · 공유 컨텍스트 |
 | 생산성 효과 (18%) | 결정 피로·착수 장벽이라는 보편적 문제. "오늘 뭐 하지" 소요 시간 제거 |
-| Azure 통합 (18%) | Container Apps 실배포 + Table Storage + App Insights (필요한 만큼만) |
+| Azure 통합 (18%) | Static Web Apps + App Service 배포 후보. Azure 외 서비스는 사용하지 않음 |
 | 완성도 (16%) | 덤프→행동→완료 루프가 끝까지 동작. 반응형 웹 |
 | UX (12%) | 버튼 3개 초저마찰 UI, 에이전트 진행 상태 스트리밍, 즉시 다음 카드 |
 | 책임 있는 AI (6%) | 선정 이유 투명 표시, Critic의 환각 완화, AI 생성 표시, 사용자가 항상 거부권 보유 |
@@ -119,7 +119,7 @@ graph TD
 | 0:00–0:45 | 스캐폴딩 + Copilot SDK 모델 연결 확인 |
 | 0:45–2:45 | 에이전트 6개 + 오케스트레이션 4패턴 + 스트리밍 API |
 | 2:45–3:45 | UI 3개 상태 + 버튼 루프 |
-| 3:45–4:30 | Azure 배포 + App Insights |
+| 3:45–4:30 | Azure Static Web Apps + App Service 배포 |
 | 4:30–5:00 | 데모 리허설 + 엣지 케이스 + 버퍼 |
 
 ## 8. 데모 스크립트 (90초)
@@ -128,7 +128,7 @@ graph TD
 2. 에이전트들이 병렬 분해·Critic 반려·도구 호출하는 과정 스트리밍으로 보여주기
 3. **과속 모드**: `개요 3줄 쓰기` → 했음 → 즉시 `본론 초안`
 4. **최소 모드** 전환 → 하기싫음 → Coach가 `제목만 적기`로 강등
-5. App Insights 대시보드로 관찰성 시연
+5. 완료·미루기·거절에 따른 다음 행동 전환과 오늘 진행률 확인
 
 ---
 
