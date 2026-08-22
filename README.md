@@ -3,7 +3,7 @@
 **아맞다 해야해** — "오늘 뭐 하지?"를 없애는 Next Action 에이전트.
 할 일을 관리하지 않습니다. **결정과 착수를 대신합니다.**
 
-React(Vite) 프론트엔드 + Python/FastAPI 백엔드.
+Pinterest에서 영감을 받은 반응형 카드 보드 UI의 React(Vite) 프론트엔드 + Python/FastAPI 백엔드.
 에이전트 오케스트레이션은 **Microsoft Agent Framework**, 문장 생성은 **GitHub Copilot SDK**를 사용합니다.
 배포는 **.NET Aspire + azd → Azure Container Apps**.
 
@@ -17,7 +17,7 @@ React(Vite) 프론트엔드 + Python/FastAPI 백엔드.
 작업 분해는 Copilot SDK 에이전트가 하므로 "유튜브 보기" 같은 임의의 입력도 맥락에 맞게 처리하고,
 쪼갤 필요가 없는 일은 억지로 나누지 않습니다.
 **오늘의 시퀀스는 처음 한 번(30~50초)에 전부 만들어지고**, 이후 카드 전환은 즉시 넘어갑니다.
-상세 기획은 [PROJECT_PLAN.md](./PROJECT_PLAN.md) 참고.
+상세 기획은 [PROJECT_PLAN.md](./PROJECT_PLAN.md), 기술 설계는 [TRD.md](./TRD.md) 참고.
 
 ## 요구 사항
 
@@ -71,8 +71,8 @@ npm run dev
 
 `npm run dev` 하나로 둘 다 실행됩니다. 개별 실행은 `npm run dev:client` / `npm run dev:server`.
 
-브라우저에서 http://localhost:5173 을 열면 할 일 고르기 화면이 뜹니다.
-카드에서 할 일을 담고 모드를 고른 뒤 **다음에 할 것 하나만 받기**를 누르면
+브라우저에서 http://localhost:5173 을 열면 추천 할 일을 핀처럼 고르는 카드 보드가 뜹니다.
+보드에서 할 일을 담고 모드를 고른 뒤 **다음에 할 것 하나만 받기**를 누르면
 에이전트 진행 과정이 스트리밍되고 행동 카드 1개가 나옵니다.
 
 ## API
