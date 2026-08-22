@@ -39,6 +39,32 @@ async def _allow_agent_tools(_input: Any, _context: Any) -> dict[str, str]:
     return {'permissionDecision': 'allow'}
 
 
+def _github_token() -> str | None:
+    for key in ('GITHUB_TOKEN', 'GH_TOKEN'):
+        value = (os.getenv(key) or '').strip()
+        if value:
+            return value
+    return None
+
+
+async def _make_client() -> Any | None:
+    """토큰이 있으면 그것으로 인증한 CopilotClient 를 만든다.
+
+    Azure Container Apps 처럼 로그인된 Copilot CLI 자격 증명이 없는 환경에서는
+    GitHubCopilotAgent 의 기본 클라이언트가 인증 정보를 못 찾아 실패한다.
+    로컬에서는 토큰 없이 로그인된 자격 증명을 그대로 쓴다.
+    """
+    token = _github_token()
+    if not token:
+        return None
+
+    from copilot import CopilotClient
+
+    client = CopilotClient(github_token=token)
+    await client.start()
+    return client
+
+
 async def _run_agent(
     *,
     name: str,
@@ -58,12 +84,20 @@ async def _run_agent(
         return None
 
     limit = timeout if timeout is not None else _timeout_seconds()
+    client = None
+
+    try:
+        client = await _make_client()
+    except Exception:
+        logger.exception('[%s] Copilot 클라이언트 생성 실패 → 규칙 기반으로 폴백합니다.', name)
+        return None
 
     try:
         async with GitHubCopilotAgent(
             instructions=instructions,
             name=name,
             tools=list(tools) if tools else None,
+            client=client,
             default_options={'on_pre_tool_use': _allow_agent_tools},
         ) as agent:
             response = await asyncio.wait_for(agent.run(prompt), timeout=limit)
@@ -73,6 +107,12 @@ async def _run_agent(
     except Exception:
         logger.exception('[%s] Copilot 호출 실패 → 규칙 기반으로 폴백합니다.', name)
         return None
+    finally:
+        if client is not None:
+            try:
+                await client.stop()
+            except Exception:
+                logger.debug('[%s] Copilot 클라이언트 종료 실패(무시).', name)
 
     text = (response.text or '').strip()
     return text or None

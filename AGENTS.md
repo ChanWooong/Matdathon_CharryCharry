@@ -142,22 +142,33 @@
 > 스택이 확정되면 TODO를 지우고 실제 값으로 채워주세요. 확정 전에는 에이전트가 임의로 라이브러리를 고르지 않습니다.
 > 단, **결과물 형태 / 백엔드 언어 / AI 에이전트 / Copilot 연동 / 클라우드**는 해커톤 필수 제약이므로 변경 대상이 아닙니다.
 
-### 배포 (Azure 전용)
+### 배포 (Azure 전용) — **배포 완료됨**
 
-| 대상 | 기본 후보 |
+**🌐 배포 URL: https://api.yellowisland-2590cef7.koreacentral.azurecontainerapps.io/**
+
+Aspire AppHost가 리소스 그래프를 정의하고 `azd`가 **Azure Container Apps**로 배포합니다.
+FastAPI 컨테이너 하나가 API(`/api/*`)와 빌드된 React 정적 파일을 함께 서빙합니다.
+
+| 항목 | 값 |
 | --- | --- |
-| React 프론트엔드 | **Azure Static Web Apps** |
-| Python + FastAPI 백엔드 | **Azure App Service** (Linux, `PYTHON:3.12`) |
-| LLM 추론 | **Azure OpenAI** |
-| 데이터베이스 (필요 시) | **Azure Database for PostgreSQL** 또는 **Azure Cosmos DB** |
-| 파일/이미지 저장 (필요 시) | **Azure Blob Storage** |
+| 구독 | Azure for Students (`1e7ffbcb-314b-41c5-a6b5-7ac6b16267f9`) |
+| 리소스 그룹 | `rg-charrycharry` |
+| 리전 | Korea Central |
+| 오케스트레이션 | **.NET Aspire 13.5.2** (`aspire/AppHost`) |
+| 배포 대상 | **Azure Container Apps** (`api`) |
+| 컨테이너 레지스트리 | `acaacrs2m3nsbbid7r4` |
+| azd 환경 | `charrycharry` |
 
-<!-- TODO: 최종 배포 방식 확정 후 여기에 실제 리소스 이름/리전/배포 절차를 적어주세요. -->
-<!-- TODO: Azure 구독/리소스 그룹 정보와 배포 담당자를 명시해주세요. -->
+Aspire 리소스 구성 (`aspire/AppHost/AppHost.cs`):
 
-- 위는 **기본 후보**일 뿐이며 최종 선택은 팀이 결정합니다. 다만 **선택지는 Azure 서비스 안에서만** 고릅니다.
+- `AddUvicornApp("api", ...)` — FastAPI 백엔드. 외부 공개 엔드포인트 + `/api/health` 헬스체크
+- `AddViteApp("web", ...)` — React 프론트엔드. **빌드 전용 리소스**
+- `api.PublishWithContainerFiles(web, "./static")` — Vite 빌드 결과를 백엔드 컨테이너 `./static` 으로 복사
+- `AddParameter("github-token", secret: true)` — Copilot SDK 토큰. Container Apps 시크릿으로 주입
+- `WithDashboard(false)` — Azure for Students 에서 `aspire-dashboard` 프로비저닝이 실패해 꺼둠
+
 - DB가 필요해지면 로컬 파일 DB나 타사 BaaS 대신 **Azure 관리형 서비스**를 사용합니다.
-- **배포는 선택이 아니라 필수입니다.** 데모 전까지 반드시 Azure에 올라간 웹 URL이 있어야 합니다.
+- 프론트엔드는 상대경로 `/api` 를 쓰므로 같은 오리진에서 서빙되어 CORS 설정이 필요 없습니다.
 
 ### 런타임 버전 고정
 
@@ -204,6 +215,10 @@
 │       ├── services/           # 비즈니스 로직 (session_store.py, agent_tools.py)
 │       ├── agents/             # Agent Framework 에이전트 6개 + orchestrator.py
 │       └── copilot/            # GitHub Copilot SDK 클라이언트 (client.py)
+├── aspire/
+│   └── AppHost/                # .NET Aspire AppHost (배포 리소스 그래프 정의)
+│       └── AppHost.cs
+├── azure.yaml                  # azd 설정 (Aspire AppHost → Azure Container Apps)
 ├── package.json                # 루트: concurrently로 client+server 동시 실행
 ├── .nvmrc                      # Node 20 (프론트엔드 빌드용)
 ├── .gitignore
@@ -277,15 +292,38 @@ cp client/.env.example client/.env
 
 ### 배포 (Azure · 필수)
 
+배포는 **Aspire AppHost + azd** 로 합니다. 배포 URL은
+https://api.yellowisland-2590cef7.koreacentral.azurecontainerapps.io/ 입니다.
+
+필요한 도구: `.NET SDK 10`, `azd`, `az`, Docker Desktop(실행 중이어야 함).
+
 ```bash
-# TODO: Azure CLI 로그인 및 배포 명령어를 확정 후 채워주세요.
-# 예) az login
-# 예) az webapp up --runtime "PYTHON:3.12" --sku B1   # 백엔드 (App Service)
-#     시작 명령: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-# 예) Static Web Apps 는 GitHub Actions 연동으로 자동 배포
+# 1) 로그인 (최초 1회)
+azd auth login
+az login
+
+# 2) 배포 (프로비저닝 + 배포)
+azd up
+
+# 코드만 바뀐 경우
+azd deploy
+
+# 3) 로컬에서 Aspire 대시보드로 실행해보기
+aspire run           # 또는 dotnet run --project aspire/AppHost
+```
+
+**Copilot SDK 토큰 주입** — 컨테이너에는 로그인된 Copilot CLI 자격 증명이 없으므로
+토큰을 반드시 넣어야 합니다. 없으면 LLM 호출이 전부 규칙 기반으로 폴백합니다.
+
+```bash
+# .azure/<env>/config.json 의 infra.parameters.github_token 에 저장됩니다.
+# .azure/ 는 gitignore 되어 있으므로 토큰이 커밋되지 않습니다.
+azd env set AZURE_GITHUB_TOKEN "$(gh auth token)"
 ```
 
 - 배포는 **제출 필수 조건**입니다. 데모 당일에 몰아서 하지 말고 스캐폴드 단계에서 한 번 올려두세요.
+- 배포 후에는 반드시 실제 URL에서 세션 하나를 돌려 **`(Copilot)`** 으로 분해되는지 확인하세요.
+  `(규칙 기반)` 이 뜨면 토큰이 안 들어간 것입니다.
 
 ---
 

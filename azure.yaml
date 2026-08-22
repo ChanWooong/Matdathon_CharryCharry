@@ -1,0 +1,8 @@
+# Azure Developer CLI 설정 (필수 제약 2️⃣: Azure 전용)
+# Aspire AppHost 가 리소스 그래프를 만들고 azd 가 Azure Container Apps 로 배포한다.
+name: matdathon-charrycharry
+services:
+  app:
+    language: dotnet
+    project: ./aspire/AppHost/AppHost.csproj
+    host: containerapp

@@ -1,14 +1,17 @@
 """FastAPI 앱 부팅.
 
-Azure App Service 시작 명령: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+로컬: uvicorn app.main:app --reload --port 8000
+배포: Aspire 가 빌드한 프론트엔드를 ./static 에 넣어주고 같은 컨테이너에서 함께 서빙한다.
 """
 
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from .routers import health, sessions
 
@@ -30,9 +33,15 @@ app.add_middleware(
 app.include_router(health.router, prefix='/api')
 app.include_router(sessions.router, prefix='/api')
 
+# Aspire 의 PublishWithContainerFiles 가 프론트엔드 빌드 결과를 여기에 복사한다.
+_STATIC_DIR = Path(__file__).resolve().parent.parent / 'static'
+
 
 @app.exception_handler(404)
-async def not_found_handler(_request: Request, _exc: Exception) -> JSONResponse:
+async def not_found_handler(request: Request, _exc: Exception) -> JSONResponse:
+    # SPA 라우팅: 정적 파일이 있고 API 경로가 아니면 index.html 로 돌려준다.
+    if _STATIC_DIR.is_dir() and not request.url.path.startswith('/api'):
+        return FileResponse(_STATIC_DIR / 'index.html')
     return JSONResponse(status_code=404, content={'success': False, 'message': 'Not Found'})
 
 
@@ -42,3 +51,8 @@ async def unhandled_error_handler(_request: Request, exc: Exception) -> JSONResp
         status_code=500,
         content={'success': False, 'message': str(exc) or 'Internal Server Error'},
     )
+
+
+# 라우터보다 뒤에 마운트해야 /api 가 정적 파일에 가려지지 않는다.
+if _STATIC_DIR.is_dir():
+    app.mount('/', StaticFiles(directory=_STATIC_DIR, html=True), name='static')

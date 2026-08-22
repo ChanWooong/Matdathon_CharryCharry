@@ -42,3 +42,10 @@ __pycache__/
 venv/
 *.egg-info/
 .pytest_cache/
+
+# .NET Aspire AppHost 빌드 산출물
+bin/
+obj/
+
+# FastAPI 컨테이너에 복사되는 프론트엔드 빌드 결과 (Aspire 가 배포 시 생성)
+server/static/
