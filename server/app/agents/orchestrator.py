@@ -78,10 +78,20 @@ def to_card(session: dict[str, Any]) -> dict[str, Any] | None:
 def build_progress(session: dict[str, Any]) -> dict[str, int]:
     # 최소 모드에서 뒤로 미뤄둔(parked) 행동은 오늘 몫이 아니므로 세지 않는다.
     today_actions = [a for a in session['actions'] if a['status'] != 'parked']
+    done = [a for a in today_actions if a['status'] == 'done']
+    remaining = [a for a in today_actions if a['status'] == 'pending']
+
+    def total_minutes(actions: list[dict[str, Any]]) -> int:
+        return sum(int(a.get('minutes') or 0) for a in actions)
+
     return {
-        'done': len([a for a in today_actions if a['status'] == 'done']),
-        'remaining': len([a for a in today_actions if a['status'] == 'pending']),
+        'done': len(done),
+        'remaining': len(remaining),
         'total': len(today_actions),
+        # 오늘 전체가 몇 분짜리인지 보여줘야 "이 정도면 할 만하네"가 된다.
+        'totalMinutes': total_minutes(today_actions),
+        'doneMinutes': total_minutes(done),
+        'remainingMinutes': total_minutes(remaining),
     }
 
 

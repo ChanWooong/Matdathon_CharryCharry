@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import TaskPicker from '../components/TaskPicker.jsx';
 import AgentTrace from '../components/AgentTrace.jsx';
 import ActionCard from '../components/ActionCard.jsx';
+import TodaySummary from '../components/TodaySummary.jsx';
 import { createSession, streamSession, submitDecision } from '../api/sessions.js';
 
 export default function NextActionPage() {
@@ -96,6 +97,8 @@ export default function NextActionPage() {
       </header>
 
       {error && <p className="error">{error}</p>}
+
+      {(phase === 'card' || phase === 'finished') && <TodaySummary progress={progress} />}
 
       {phase === 'picking' && <TaskPicker onSubmit={handleSubmit} disabled={busy} />}
 

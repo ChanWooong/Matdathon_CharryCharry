@@ -283,3 +283,38 @@ button.mode.selected {
     flex-direction: column;
   }
 }
+
+.summary {
+  margin: 0 0 14px;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.summary-row strong {
+  font-size: 16px;
+}
+
+.summary-sub {
+  color: #6a737d;
+  font-size: 13px;
+}
+
+.summary-bar {
+  margin-top: 6px;
+  height: 4px;
+  border-radius: 2px;
+  background: #e6e8eb;
+  overflow: hidden;
+}
+
+.summary-fill {
+  height: 100%;
+  background: #1f6feb;
+  transition: width 0.3s ease;
+}

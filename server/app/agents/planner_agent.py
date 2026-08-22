@@ -9,6 +9,7 @@ import re
 from typing import Any, Callable
 
 from ..copilot import ask_copilot_json
+from ..services.agent_tools import time_context_tool
 from ..services.session_store import create_id
 
 # 한 작업을 몇 개까지 쪼갤지. 이보다 많으면 오늘 할 일이 아니라 목록이 된다.
@@ -26,10 +27,13 @@ INSTRUCTIONS = """당신은 미루는 사람을 대신해 '다음 물리적 행�
 4. 한 작업당 행동은 최대 4개입니다.
 5. 사용자가 쓴 표현과 맥락을 그대로 살립니다. 문서 작업이 아닌 일에 "첫 줄 적기" 같은
    글쓰기 표현을 붙이지 마세요.
-6. 한국어로, 각 행동은 20자 이내로 씁니다.
+6. 한국어로, 각 행동(title)은 20자 이내로 씁니다.
+7. 행동마다 "지금 이걸 하라"고 등을 떠미는 이유(reason)를 한 문장으로 답니다.
+   30자 내외로 담백하게, 인사말 없이 씁니다.
 
 출력은 아래 형태의 JSON 배열만 내놓습니다. 설명이나 코드펜스를 붙이지 마세요.
-[{"task": "<입력받은 작업 제목 그대로>", "actions": ["행동1", "행동2"]}]"""
+[{"task": "<입력받은 작업 제목 그대로>",
+  "actions": [{"title": "행동", "reason": "지금 해야 하는 이유"}]}]"""
 
 # LLM 호출이 실패했을 때만 쓰는 폴백 템플릿.
 PLAYBOOKS: list[dict[str, Any]] = [
@@ -117,23 +121,45 @@ def _plan_by_rules(
         else:
             titles = _fallback_titles(task['title'], should_refine)
 
-        actions.extend(_build_actions(task, titles))
+        actions.extend(_build_actions(task, _normalize_entries(titles)))
 
     return actions
 
 
-def _build_actions(task: dict[str, Any], titles: list[str]) -> list[dict[str, Any]]:
+def _build_actions(task: dict[str, Any], entries: list[dict[str, str]]) -> list[dict[str, Any]]:
+    """entries는 {'title': ..., 'reason': ...} 목록. reason은 없어도 된다."""
     return [
         {
             'id': create_id('act'),
             'taskId': task['id'],
             'taskTitle': task['title'],
-            'title': title,
+            'title': entry['title'],
+            # Picker가 카드마다 LLM을 다시 부르지 않도록 이유를 미리 받아둔다.
+            'plannedReason': entry.get('reason') or None,
             'order': index,
             'status': 'pending',
         }
-        for index, title in enumerate(titles)
+        for index, entry in enumerate(entries)
     ]
+
+
+def _normalize_entries(raw: Any) -> list[dict[str, str]]:
+    """모델이 문자열 배열로 돌려주는 경우도 받아준다."""
+    entries: list[dict[str, str]] = []
+
+    for item in raw or []:
+        if isinstance(item, str):
+            title, reason = item.strip(), ''
+        elif isinstance(item, dict):
+            title = str(item.get('title') or '').strip()
+            reason = str(item.get('reason') or '').strip()
+        else:
+            continue
+
+        if title:
+            entries.append({'title': title, 'reason': reason})
+
+    return entries[:MAX_ACTIONS_PER_TASK]
 
 
 def _parse_plan(payload: Any, tasks: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
@@ -156,11 +182,7 @@ def _parse_plan(payload: Any, tasks: list[dict[str, Any]]) -> list[dict[str, Any
                 continue
             remaining.pop(task['title'], None)
 
-        titles = [
-            str(title).strip()
-            for title in (entry.get('actions') or [])
-            if str(title).strip()
-        ][:MAX_ACTIONS_PER_TASK]
+        titles = _normalize_entries(entry.get('actions'))
 
         if not titles:
             continue
@@ -183,7 +205,11 @@ async def run_planner(
 
     prompt = _build_prompt(target_tasks, round_index)
     payload = await ask_copilot_json(
-        name='Planner', instructions=INSTRUCTIONS, prompt=prompt
+        name='Planner',
+        instructions=INSTRUCTIONS,
+        prompt=prompt,
+        # 남은 시간을 알아야 오늘 안에 끝낼 수 있는 크기로 쪼갤 수 있다.
+        tools=[time_context_tool],
     )
     actions = _parse_plan(payload, target_tasks) if payload is not None else None
     source = 'Copilot'
