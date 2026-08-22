@@ -5,6 +5,33 @@
 
 ---
 
+## ⚠️ 필수 제약 조건 (Hard Constraints)
+
+> **🚨 이 두 가지는 해커톤 규칙이며 협상 불가입니다. 위반 시 실격될 수 있습니다.**
+> **AI 에이전트는 어떤 작업을 하든 아래 제약을 먼저 확인하고, 위반되는 제안은 하지 마세요.**
+
+### 1️⃣ AI 코딩 도구는 **GitHub Copilot만** 사용
+
+- ✅ 허용: **GitHub Copilot** (Copilot Chat, Copilot CLI, Copilot coding agent 등 Copilot 제품군)
+- ❌ 금지: Cursor, Claude Code, ChatGPT, Gemini, Windsurf, Codeium, Tabnine 등 **그 외 모든 AI 코딩 도구**
+- 다른 AI 도구용 설정 파일(`.cursorrules`, `.cursor/`, `CLAUDE.md`, `.windsurfrules` 등)을 레포에 추가하지 않습니다.
+- 프로젝트 규칙은 이 `AGENTS.md`와 `.github/copilot-instructions.md`로만 관리합니다.
+
+### 2️⃣ 배포·클라우드는 **Azure만** 사용
+
+- ✅ 허용: **Microsoft Azure** 서비스만 (Static Web Apps, App Service, Azure Database, Cosmos DB, Blob Storage, Azure OpenAI 등)
+- ❌ 금지: **AWS, GCP, Vercel, Netlify, Render, Railway, Heroku, Fly.io, Cloudflare Pages/Workers, Supabase, Firebase, PlanetScale** 등 Azure 이외의 모든 클라우드/PaaS/BaaS
+- 타 클라우드의 SDK·CLI·의존성(`aws-sdk`, `@google-cloud/*`, `firebase`, `@supabase/supabase-js` 등)을 설치하지 않습니다.
+- 타 플랫폼 배포 설정 파일(`vercel.json`, `netlify.toml`, `Procfile`, `app.yaml`, `render.yaml`, `firebase.json` 등)을 만들지 않습니다.
+
+**에이전트 체크리스트 — 코드/의존성/설정을 추가하기 전에 매번 확인:**
+
+- [ ] 이 패키지/서비스가 Azure 이외의 클라우드에 종속되지 않는가?
+- [ ] Azure App Service / Static Web Apps 환경에서 그대로 동작하는가?
+- [ ] 다른 AI 도구 전용 설정을 만들고 있지는 않은가?
+
+---
+
 ## 1. 프로젝트 개요
 
 - **해커톤 프로젝트입니다.** 최우선 목표는 **정해진 시간 안에 동작하는 데모를 완성하는 것**입니다.
@@ -23,13 +50,40 @@
 | --- | --- |
 | 프론트엔드 | React |
 | 백엔드 | Node.js + Express |
+| Node 런타임 | **Azure App Service가 지원하는 LTS 버전으로 고정** (아래 참고) |
+| 클라우드 | **Microsoft Azure (고정 · 타 클라우드 금지)** |
 | 패키지 매니저 | <!-- TODO: npm / yarn / pnpm 중 택1, 팀 전체 통일 필수 --> |
-| 데이터베이스 | <!-- TODO: 미정 (예: MongoDB, PostgreSQL, SQLite, 또는 인메모리) --> |
+| 데이터베이스 | <!-- TODO: 필요해지면 Azure 관리형 서비스로. Azure Database for PostgreSQL 또는 Azure Cosmos DB 후보 --> |
 | 스타일링 | <!-- TODO: 미정 (예: CSS Modules, Tailwind, styled-components) --> |
 | 상태 관리 | <!-- TODO: 미정 (기본은 useState/useContext, 필요할 때만 라이브러리 도입) --> |
-| 배포 | <!-- TODO: 미정 (예: Vercel, Render, Railway) --> |
 
 > 스택이 확정되면 TODO를 지우고 실제 값으로 채워주세요. 확정 전에는 에이전트가 임의로 라이브러리를 고르지 않습니다.
+
+### 배포 (Azure 전용)
+
+| 대상 | 기본 후보 |
+| --- | --- |
+| React 프론트엔드 | **Azure Static Web Apps** |
+| Node.js + Express 백엔드 | **Azure App Service** (Linux, Node LTS) |
+| 데이터베이스 (필요 시) | **Azure Database for PostgreSQL** 또는 **Azure Cosmos DB** |
+| 파일/이미지 저장 (필요 시) | **Azure Blob Storage** |
+
+<!-- TODO: 최종 배포 방식 확정 후 여기에 실제 리소스 이름/리전/배포 절차를 적어주세요. -->
+<!-- TODO: Azure 구독/리소스 그룹 정보와 배포 담당자를 명시해주세요. -->
+
+- 위는 **기본 후보**일 뿐이며 최종 선택은 팀이 결정합니다. 다만 **선택지는 Azure 서비스 안에서만** 고릅니다.
+- DB가 필요해지면 로컬 파일 DB나 타사 BaaS 대신 **Azure 관리형 서비스**를 사용합니다.
+
+### Node 런타임 버전 고정
+
+- 로컬과 배포 환경의 Node 버전을 **Azure App Service가 지원하는 LTS 버전**으로 맞춥니다. (지원 목록은 배포 전 Azure 문서에서 확인)
+- `client/package.json`, `server/package.json` 양쪽에 `engines`를 명시합니다.
+  ```json
+  "engines": { "node": ">=20 <21" }
+  ```
+  <!-- TODO: Azure App Service 지원 목록 확인 후 실제 사용할 LTS 버전으로 확정 -->
+- `.nvmrc`에도 동일한 버전을 적어 팀원 간 로컬 환경을 통일합니다.
+- Azure가 지원하지 않는 최신/홀수 버전 Node 기능은 사용하지 않습니다.
 
 ---
 
@@ -95,6 +149,17 @@
 ```bash
 # TODO: .env.example 파일을 만들고 필요한 키 목록을 적어주세요.
 # 실제 .env 는 절대 커밋하지 않습니다. (.gitignore 확인)
+# 배포 환경에서는 .env 대신 Azure App Service의 Application Settings /
+# Static Web Apps의 환경 변수(구성)에 값을 등록합니다.
+```
+
+### 배포 (Azure)
+
+```bash
+# TODO: Azure CLI 로그인 및 배포 명령어를 확정 후 채워주세요.
+# 예) az login
+# 예) az webapp up --runtime "NODE:20-lts" --sku B1   # 백엔드 (App Service)
+# 예) Static Web Apps 는 GitHub Actions 연동으로 자동 배포
 ```
 
 ---
@@ -140,10 +205,15 @@
 - **과도한 추상화 금지.** 한 번만 쓰이는 코드에 인터페이스/제네릭/팩토리/디자인 패턴을 넣지 않습니다. 중복이 3번 나오면 그때 묶습니다.
 - **데모에 안 보이는 기능은 만들지 않습니다.** 요청받지 않은 로깅 시스템, 권한 체계, 캐싱, 에러 리포팅 등을 "미리" 추가하지 않습니다.
 - **새 의존성 추가 전에 반드시 물어봅니다.** 표준 라이브러리나 이미 설치된 패키지로 해결되면 그걸 씁니다.
+  추가가 필요하다면 **Azure App Service / Static Web Apps 환경에서 동작 가능한지 먼저 확인**합니다.
+  - 타 클라우드(AWS/GCP/Firebase/Supabase 등)에 종속된 SDK는 후보에서 제외합니다.
+  - 네이티브 빌드가 필요하거나 Node LTS 버전과 호환되지 않는 패키지는 피합니다.
+  - 특정 플랫폼 전용 런타임(Vercel Edge, Cloudflare Workers 등)을 전제로 하는 패키지는 쓰지 않습니다.
 - **기존 코드 스타일을 따릅니다.** 새 스타일을 도입하지 말고, 주변 파일을 먼저 읽고 같은 방식으로 씁니다.
 - **큰 리팩터링은 먼저 물어봅니다.** 요청 범위 밖의 파일을 건드려야 할 것 같으면 진행 전에 확인합니다.
 - **변경은 최소 범위로.** 요청받은 것만 고치고, 눈에 띄는 무관한 문제는 고치지 말고 알려만 줍니다.
 - **모르면 추측하지 말고 물어봅니다.** 특히 스택이 TODO로 남아있는 항목(DB, 패키지 매니저 등)은 임의로 정하지 않습니다.
+- **[필수 제약 조건](#️-필수-제약-조건-hard-constraints)을 항상 먼저 확인합니다.** 배포/인프라/외부 서비스 관련 제안은 **Azure 범위 안에서만** 합니다.
 - **작업 후 실제로 동작하는지 확인합니다.** 최소한 서버가 뜨는지, 화면이 렌더되는지는 확인합니다.
 
 ### 커밋 메시지
@@ -167,7 +237,18 @@ Conventional Commits 형식을 씁니다. 제목은 한 줄, 한국어/영어 �
 
 ## 7. 하지 말아야 할 것
 
+### 🚫 제약 조건 위반 (최우선 금지)
+
+- ❌ **타 클라우드 SDK·의존성 추가 금지.** `aws-sdk`, `@aws-sdk/*`, `@google-cloud/*`, `firebase`, `firebase-admin`, `@supabase/supabase-js`, `@vercel/*`, `@netlify/*` 등.
+- ❌ **Azure 외 플랫폼 배포 설정 파일 생성 금지.** `vercel.json`, `netlify.toml`, `Procfile`, `app.yaml`, `render.yaml`, `railway.json`, `fly.toml`, `firebase.json`, `wrangler.toml` 등.
+- ❌ **타 클라우드 관리형 서비스 사용 금지.** DB, 스토리지, 인증, 함수 실행 모두 Azure 서비스로 해결합니다.
+- ❌ **GitHub Copilot 외 AI 도구 사용 및 관련 설정 파일 추가 금지.** `.cursorrules`, `.cursor/`, `CLAUDE.md`, `.windsurfrules` 등.
+- ❌ **Azure App Service가 지원하지 않는 Node 버전 사용 금지.**
+
+### 🚫 일반 금지
+
 - ❌ **시크릿 하드코딩 금지.** API 키, DB 접속 정보, 토큰은 무조건 `.env`로. `.env`는 커밋하지 않습니다.
+  (배포 환경에서는 Azure App Service의 Application Settings / Static Web Apps의 환경 변수를 사용합니다.)
 - ❌ **`main` 브랜치에 직접 푸시 금지.** 기능별 브랜치(`feat/xxx`, `fix/xxx`)를 만들고 PR로 머지합니다.
 - ❌ **`--force` 푸시 금지.** 특히 공유 브랜치에는 절대 금지.
 - ❌ **대규모 파일 재작성 금지.** 파일 전체를 갈아엎지 말고 필요한 부분만 수정합니다.
