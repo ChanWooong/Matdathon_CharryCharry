@@ -114,6 +114,8 @@ export default function TaskPicker({ onSubmit, disabled }) {
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="보드에 직접 할 일 추가하기"
+            aria-label="할 일 직접 추가"
+            maxLength={120}
             disabled={disabled}
           />
           <button type="submit" disabled={disabled || draft.trim().length === 0}>
@@ -154,6 +156,7 @@ export default function TaskPicker({ onSubmit, disabled }) {
           <button
             type="button"
             className={mode === 'sprint' ? 'mode selected' : 'mode'}
+            aria-pressed={mode === 'sprint'}
             onClick={() => setMode('sprint')}
             aria-pressed={mode === 'sprint'}
             disabled={disabled}
@@ -164,6 +167,7 @@ export default function TaskPicker({ onSubmit, disabled }) {
           <button
             type="button"
             className={mode === 'minimal' ? 'mode selected' : 'mode'}
+            aria-pressed={mode === 'minimal'}
             onClick={() => setMode('minimal')}
             aria-pressed={mode === 'minimal'}
             disabled={disabled}

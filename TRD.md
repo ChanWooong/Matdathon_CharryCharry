@@ -379,7 +379,9 @@ API와 React 앱을 동일 오리진에서 제공합니다.
 ```bash
 azd auth login
 az login
-azd env set AZURE_GITHUB_TOKEN "$(gh auth token)"
+# github-token 은 Aspire secret parameter 다. azd 가 처음 배포 때 값을 물어보고
+# .azure/<env>/config.json 의 infra.parameters.github_token 에 저장한다.
+# (비대화식으로 넣으려면 이 파일에 직접 기록한다. 저장소에는 커밋되지 않는다.)
 azd up
 ```
 

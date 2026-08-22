@@ -28,6 +28,8 @@ def run_critic(actions: list[dict[str, Any]], estimates: list[dict[str, Any]]) -
     for action in actions:
         minutes = minutes_by_action.get(action['id'], 0)
 
+        # 시간 상한은 표현과 무관하게 항상 먼저 본다.
+        # 구체적인 어미를 먼저 통과시키면 "답장 3줄 쓰기 25분"이 그대로 나간다.
         if minutes > MAX_ACTION_MINUTES:
             rejections.append(
                 {

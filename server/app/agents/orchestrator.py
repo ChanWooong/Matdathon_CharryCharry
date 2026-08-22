@@ -14,6 +14,7 @@ from ..services.carryover_store import defer_task
 from ..services.session_store import now_iso
 from .capture_agent import run_capture
 from .coach_agent import run_coach
+from .critic_agent import MAX_ACTION_MINUTES
 from .picker_agent import run_picker
 from .planner_agent import run_planner
 from .validation_workflow import run_validation_workflow
@@ -49,6 +50,16 @@ def _merge_estimates(
             }
         )
     return merged
+
+
+def _cap_minutes(actions: list[dict[str, Any]]) -> list[str]:
+    """15분을 넘는 행동을 상한으로 깎고, 무엇을 깎았는지 돌려준다."""
+    capped = []
+    for action in actions:
+        if action.get('minutes', 0) > MAX_ACTION_MINUTES:
+            capped.append(f"\"{action['title']}\" {action['minutes']}분 → {MAX_ACTION_MINUTES}분")
+            action['minutes'] = MAX_ACTION_MINUTES
+    return capped
 
 
 def _make_emitter(session: dict[str, Any], emit: Emit) -> Emit:
@@ -192,12 +203,21 @@ async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
         session['criticRounds'] = round_index + 1
 
         if round_index == MAX_CRITIC_ROUNDS:
+            # 한도를 다 써도 15분을 넘는 행동이 남으면 그대로 내보내지 않고 잘라낸다.
+            # "지금 15분 안에 할 수 있는 것 하나"가 이 제품의 약속이라 어기면 안 된다.
+            capped = _cap_minutes(merged)
             trace(
                 {
                     'type': 'agent',
                     'agent': 'Critic',
                     'state': 'done',
-                    'message': f'재계획 한도({MAX_CRITIC_ROUNDS}회) 도달 → 현재 계획으로 진행',
+                    'message': (
+                        f'재계획 한도({MAX_CRITIC_ROUNDS}회) 도달 → '
+                        f'{MAX_ACTION_MINUTES}분 상한을 적용해 진행'
+                        if capped
+                        else f'재계획 한도({MAX_CRITIC_ROUNDS}회) 도달 → 현재 계획으로 진행'
+                    ),
+                    'detail': capped or None,
                 }
             )
             break

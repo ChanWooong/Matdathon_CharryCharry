@@ -16,6 +16,7 @@ export default function NextActionPage() {
   const [busy, setBusy] = useState(false);
   const [carryover, setCarryover] = useState([]);
   const closeStreamRef = useRef(null);
+  const lastSubmitRef = useRef(null);
 
   useEffect(() => () => closeStreamRef.current?.(), []);
 
@@ -44,6 +45,7 @@ export default function NextActionPage() {
   }, []);
 
   async function handleSubmit({ dump, mode }) {
+    lastSubmitRef.current = { dump, mode };
     setError(null);
     setEvents([]);
     setCard(null);
@@ -56,13 +58,22 @@ export default function NextActionPage() {
       closeStreamRef.current = streamSession({
         sessionId: session.sessionId,
         onEvent: handleEvent,
-        onError: (err) => setError(err.message),
+        // 연결이 끊기면 처리 화면에 머무르지 않고 다시 시도할 수 있게 돌려보낸다.
+        onError: (err) => {
+          setError(err.message);
+          setPhase('picking');
+        },
         onOpen: () => setError(null),
       });
     } catch (err) {
       setError(err.message);
       setPhase('picking');
     }
+  }
+
+  function handleRetry() {
+    closeStreamRef.current?.();
+    if (lastSubmitRef.current) handleSubmit(lastSubmitRef.current);
   }
 
   async function handleDecision(decision) {
@@ -122,7 +133,16 @@ export default function NextActionPage() {
           </section>
         )}
 
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && (
+          <p className="error" role="alert" aria-live="assertive">
+            {error}
+            {lastSubmitRef.current && (
+              <button type="button" className="retry" onClick={handleRetry}>
+                다시 시도
+              </button>
+            )}
+          </p>
+        )}
 
         {(phase === 'card' || phase === 'finished') && <TodaySummary progress={progress} />}
 

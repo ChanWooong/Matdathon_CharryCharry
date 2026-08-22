@@ -674,12 +674,26 @@ button.link {
 }
 
 .error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 14px 16px;
   border: 1px solid #d9b5bb;
   border-radius: 16px;
   background: #e8ede5;
   color: #687461;
   font-size: 14px;
+}
+
+.error .retry {
+  margin-left: auto;
+  padding: 6px 14px;
+  border: 1px solid #687461;
+  border-radius: 999px;
+  background: transparent;
+  color: #687461;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 .finish-card {

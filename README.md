@@ -141,6 +141,17 @@ npm run build   # 프론트엔드 빌드 → client/dist
 npm start       # 백엔드 프로덕션 실행 (uvicorn, $PORT || 8000)
 ```
 
+## 테스트
+
+```bash
+cd server
+pip install -r requirements-dev.txt   # 최초 1회
+pytest -q
+```
+
+Critic의 15분 상한, 입력 검증, 프롬프트 인젝션 방어에 대한 회귀 테스트가 들어 있습니다.
+`.github/workflows/ci.yml`이 PR마다 서버 테스트와 클라이언트 빌드를 돌립니다.
+
 ## 프로젝트 구조
 
 ```
@@ -174,7 +185,9 @@ FastAPI 컨테이너 하나가 API(`/api/*`)와 빌드된 React 정적 파일을
 azd auth login && az login          # 최초 1회
 
 # Copilot SDK 토큰 주입 (없으면 LLM이 규칙 기반으로 폴백됩니다)
-azd env set AZURE_GITHUB_TOKEN "$(gh auth token)"
+# github-token 은 Aspire secret parameter 다. azd 가 처음 배포 때 값을 물어보고
+# .azure/<env>/config.json 의 infra.parameters.github_token 에 저장한다.
+# (비대화식으로 넣으려면 이 파일에 직접 기록한다. 저장소에는 커밋되지 않는다.)
 
 azd up                              # 프로비저닝 + 배포
 azd deploy                          # 코드만 바뀌었을 때

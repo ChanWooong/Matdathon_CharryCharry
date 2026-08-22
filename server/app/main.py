@@ -29,8 +29,8 @@ allow_origins = [o.strip() for o in cors_origin.split(',') if o.strip()] if cors
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allow_origins,
-    allow_methods=['*'],
-    allow_headers=['*'],
+    allow_methods=['GET', 'POST'],
+    allow_headers=['Content-Type'],
 )
 
 
