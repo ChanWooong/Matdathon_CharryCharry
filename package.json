@@ -2,17 +2,18 @@
   "name": "matdathon-charrycharry",
   "version": "0.1.0",
   "private": true,
-  "description": "Matdathon CharryCharry - hackathon project (React + Express)",
+  "description": "Matdathon CharryCharry - hackathon project (React + FastAPI)",
   "engines": {
     "node": ">=20 <21"
   },
   "scripts": {
     "dev": "concurrently -n server,client -c blue,magenta \"npm run dev:server\" \"npm run dev:client\"",
     "dev:client": "npm --prefix client run dev",
-    "dev:server": "npm --prefix server run dev",
+    "dev:server": "cd server && .venv/bin/uvicorn app.main:app --reload --port ${PORT:-8000}",
     "build": "npm --prefix client run build",
-    "start": "npm --prefix server start",
-    "install:all": "npm install && npm --prefix client install && npm --prefix server install"
+    "start": "cd server && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}",
+    "install:all": "npm install && npm --prefix client install && npm run install:server",
+    "install:server": "cd server && python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

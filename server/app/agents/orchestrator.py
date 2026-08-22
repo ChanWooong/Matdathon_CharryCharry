@@ -1,0 +1,300 @@
+"""덤프 → Capture → (Planner ∥ Estimator) → Critic 루프 → Picker → 행동 카드.
+
+병렬 fan-out/fan-in · Critic 루프 · 도구 호출 · 동적 핸드오프 4가지 패턴을 쓴다.
+"""
+
+import asyncio
+from typing import Any, Callable
+
+from ..services.agent_tools import record_decision
+from ..services.session_store import now_iso
+from .capture_agent import run_capture
+from .coach_agent import run_coach
+from .critic_agent import run_critic
+from .estimator_agent import run_estimator
+from .picker_agent import run_picker
+from .planner_agent import run_planner
+
+# Critic이 재계획을 요구할 수 있는 최대 횟수.
+MAX_CRITIC_ROUNDS = 2
+
+# 데모에서 병렬 실행과 단계 전환이 눈에 보이도록 하는 최소한의 지연.
+STEP_DELAY_SECONDS = 0.35
+
+Emit = Callable[[dict[str, Any]], None]
+
+
+def _merge_estimates(
+    actions: list[dict[str, Any]],
+    estimates: list[dict[str, Any]],
+    tasks: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    estimate_by_action = {e['actionId']: e for e in estimates}
+    task_by_id = {t['id']: t for t in tasks}
+
+    merged = []
+    for action in actions:
+        estimate = estimate_by_action.get(action['id'])
+        task = task_by_id.get(action['taskId'])
+        merged.append(
+            {
+                **action,
+                'minutes': estimate['minutes'] if estimate else 15,
+                'energy': estimate['energy'] if estimate else 'medium',
+                'urgency': task['urgency'] if task else 1,
+            }
+        )
+    return merged
+
+
+def _make_emitter(session: dict[str, Any], emit: Emit) -> Emit:
+    def trace(event: dict[str, Any]) -> None:
+        entry = {**event, 'at': now_iso()}
+        session['trace'].append(entry)
+        emit(entry)
+
+    return trace
+
+
+def to_card(session: dict[str, Any]) -> dict[str, Any] | None:
+    action = next(
+        (a for a in session['actions'] if a['id'] == session['currentActionId']), None
+    )
+    if action is None:
+        return None
+
+    return {
+        'actionId': action['id'],
+        'title': action['title'],
+        'taskTitle': action['taskTitle'],
+        'minutes': action['minutes'],
+        'energy': action['energy'],
+        'reason': action.get('reason'),
+        'demotedFrom': action.get('demotedFrom'),
+    }
+
+
+def build_progress(session: dict[str, Any]) -> dict[str, int]:
+    # 최소 모드에서 뒤로 미뤄둔(parked) 행동은 오늘 몫이 아니므로 세지 않는다.
+    today_actions = [a for a in session['actions'] if a['status'] != 'parked']
+    return {
+        'done': len([a for a in today_actions if a['status'] == 'done']),
+        'remaining': len([a for a in today_actions if a['status'] == 'pending']),
+        'total': len(today_actions),
+    }
+
+
+async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
+    trace = _make_emitter(session, emit)
+    session['status'] = 'running'
+
+    trace({'type': 'agent', 'agent': 'Capture', 'state': 'running', 'message': '덤프 구조화 중...'})
+    capture = run_capture(session['dump'])
+    session['tasks'] = capture['tasks']
+    await asyncio.sleep(STEP_DELAY_SECONDS)
+    trace(
+        {
+            'type': 'agent',
+            'agent': 'Capture',
+            'state': 'done',
+            'message': capture['summary'],
+            'detail': [t['title'] for t in capture['tasks']],
+        }
+    )
+
+    if not capture['tasks']:
+        session['status'] = 'empty'
+        trace({'type': 'error', 'message': '인식된 작업이 없습니다. 다시 적어주세요.'})
+        return session
+
+    round_index = 0
+    rejected_task_ids: list[str] | None = None
+    merged: list[dict[str, Any]] = []
+
+    while round_index <= MAX_CRITIC_ROUNDS:
+        trace(
+            {
+                'type': 'agent',
+                'agent': 'Planner ∥ Estimator',
+                'state': 'running',
+                'message': (
+                    '병렬 분해·추정 중...'
+                    if round_index == 0
+                    else f'재계획 {round_index}회차 병렬 실행 중...'
+                ),
+            }
+        )
+
+        # Fan-out: 두 에이전트를 동시에 실행하고 결과를 모은다(fan-in).
+        async def delayed(value: Any) -> Any:
+            await asyncio.sleep(STEP_DELAY_SECONDS)
+            return value
+
+        plan_result = run_planner(session['tasks'], round_index, rejected_task_ids)
+        plan_result, estimate_result = await asyncio.gather(
+            delayed(plan_result),
+            delayed(run_estimator(plan_result['actions'])),
+        )
+
+        trace(
+            {
+                'type': 'agent',
+                'agent': 'Planner ∥ Estimator',
+                'state': 'done',
+                'message': f"{plan_result['summary']} · {estimate_result['summary']}",
+                'detail': [a['title'] for a in plan_result['actions']],
+            }
+        )
+
+        trace({'type': 'agent', 'agent': 'Critic', 'state': 'running', 'message': '행동 검증 중...'})
+        critic = run_critic(plan_result['actions'], estimate_result['estimates'])
+        await asyncio.sleep(STEP_DELAY_SECONDS)
+
+        merged = _merge_estimates(
+            plan_result['actions'], estimate_result['estimates'], session['tasks']
+        )
+
+        if critic['approved']:
+            trace(
+                {'type': 'agent', 'agent': 'Critic', 'state': 'done', 'message': critic['summary']}
+            )
+            break
+
+        session['criticRounds'] = round_index + 1
+
+        if round_index == MAX_CRITIC_ROUNDS:
+            trace(
+                {
+                    'type': 'agent',
+                    'agent': 'Critic',
+                    'state': 'done',
+                    'message': f'재계획 한도({MAX_CRITIC_ROUNDS}회) 도달 → 현재 계획으로 진행',
+                }
+            )
+            break
+
+        trace(
+            {
+                'type': 'agent',
+                'agent': 'Critic',
+                'state': 'retry',
+                'message': critic['summary'],
+                'detail': [f"\"{r['title']}\" — {r['reason']}" for r in critic['rejections']],
+            }
+        )
+
+        rejected_task_ids = critic['rejectedTaskIds']
+        round_index += 1
+
+    session['actions'] = merged
+
+    # 최소 모드에서는 오늘 할 일을 1개 작업으로 좁힌다.
+    if session['mode'] == 'minimal':
+        sorted_tasks = sorted(session['tasks'], key=lambda t: t['urgency'], reverse=True)
+        top_task_id = sorted_tasks[0]['id'] if sorted_tasks else None
+        session['actions'] = [
+            action if action['taskId'] == top_task_id else {**action, 'status': 'parked'}
+            for action in session['actions']
+        ]
+        trace(
+            {
+                'type': 'agent',
+                'agent': 'Orchestrator',
+                'state': 'done',
+                'message': '최소 모드 → 오늘은 작업 1개만 남김',
+            }
+        )
+
+    await pick_next(session, trace)
+    session['status'] = 'ready'
+    return session
+
+
+async def pick_next(session: dict[str, Any], trace: Emit) -> dict[str, Any] | None:
+    """Picker 호출 + 결과를 세션에 반영. 결정 처리 후에도 재사용한다."""
+    trace(
+        {
+            'type': 'agent',
+            'agent': 'Picker',
+            'state': 'running',
+            'message': 'get_time_context() 호출...',
+        }
+    )
+    picked = await run_picker(session)
+
+    for call in picked['toolCalls']:
+        trace(
+            {
+                'type': 'tool',
+                'agent': 'Picker',
+                'name': call['name'],
+                'message': f"{call['name']}() 완료",
+            }
+        )
+
+    if picked['action'] is None:
+        session['currentActionId'] = None
+        session['status'] = 'completed'
+        trace(
+            {'type': 'agent', 'agent': 'Picker', 'state': 'done', 'message': picked['summary']}
+        )
+        trace({'type': 'complete', 'message': '오늘 할 행동을 모두 비웠습니다.'})
+        return None
+
+    picked['action']['reason'] = picked['reason']
+    session['currentActionId'] = picked['action']['id']
+
+    trace(
+        {
+            'type': 'agent',
+            'agent': 'Picker',
+            'state': 'done',
+            'message': f"{picked['summary']} — {picked['reason']}",
+        }
+    )
+    trace({'type': 'card', 'card': to_card(session), 'progress': build_progress(session)})
+
+    return picked['action']
+
+
+async def apply_decision(session: dict[str, Any], decision: str) -> dict[str, Any]:
+    """사용자의 반응에 따라 Coach로 라우팅하거나 바로 다음 행동을 고른다."""
+    trace = _make_emitter(session, lambda _event: None)
+    action = next(
+        (a for a in session['actions'] if a['id'] == session['currentActionId']), None
+    )
+
+    if action is None:
+        return {'card': None, 'giveUp': False}
+
+    record_decision(session, action['id'], decision)
+
+    if decision == 'done':
+        action['status'] = 'done'
+        session['skipStreak'] = 0
+    elif decision == 'later':
+        # 같은 작업의 뒤로 미룬다. 순서를 뒤집어 다른 작업이 먼저 오게 한다.
+        action['order'] += 100
+        session['skipStreak'] = 0
+    elif decision == 'skip':
+        session['skipStreak'] += 1
+        action['status'] = 'skipped'
+
+        coached = run_coach(session, action)
+        trace(
+            {'type': 'agent', 'agent': 'Coach', 'state': 'done', 'message': coached['summary']}
+        )
+
+        if coached['giveUp']:
+            session['giveUpSuggested'] = True
+            session['currentActionId'] = None
+            return {'card': None, 'giveUp': True, 'message': coached['message']}
+
+        coached['action']['reason'] = '하기 싫을 땐 30초짜리부터. 이건 거절할 이유가 없습니다.'
+        session['actions'].append(coached['action'])
+        session['currentActionId'] = coached['action']['id']
+
+        return {'card': to_card(session), 'giveUp': False}
+
+    await pick_next(session, trace)
+    return {'card': to_card(session), 'giveUp': False}

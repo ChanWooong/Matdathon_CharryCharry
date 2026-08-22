@@ -1,0 +1,13 @@
+# Microsoft Agent Framework (필수 제약 4️⃣)
+# 메타패키지 `agent-framework`는 boto3/google-genai/anthropic까지 끌어와 Azure 전용 제약을
+# 위반하므로, core + github-copilot 조합만 설치한다.
+agent-framework-core==1.15.0
+
+# GitHub Copilot SDK (필수 제약 5️⃣)
+# agent-framework-github-copilot 이 github-copilot-sdk 를 의존성으로 가져온다.
+agent-framework-github-copilot==1.0.3
+
+# 웹 서버
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+python-dotenv==1.2.3
