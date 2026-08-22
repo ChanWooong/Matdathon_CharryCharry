@@ -14,10 +14,9 @@ from ..services.carryover_store import defer_task
 from ..services.session_store import now_iso
 from .capture_agent import run_capture
 from .coach_agent import run_coach
-from .critic_agent import run_critic
-from .estimator_agent import run_estimator
 from .picker_agent import run_picker
 from .planner_agent import run_planner
+from .validation_workflow import run_validation_workflow
 
 # Critic이 재계획을 요구할 수 있는 최대 횟수.
 MAX_CRITIC_ROUNDS = 2
@@ -163,7 +162,8 @@ async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
             await asyncio.sleep(STEP_DELAY_SECONDS)
             return value
 
-        estimate_result = await delayed(run_estimator(plan_result['actions']))
+        validation_result = await run_validation_workflow(plan_result['actions'])
+        estimate_result = await delayed(validation_result['estimate'])
 
         trace(
             {
@@ -176,7 +176,7 @@ async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
         )
 
         trace({'type': 'agent', 'agent': 'Critic', 'state': 'running', 'message': '행동 검증 중...'})
-        critic = run_critic(plan_result['actions'], estimate_result['estimates'])
+        critic = validation_result['critic']
         await asyncio.sleep(STEP_DELAY_SECONDS)
 
         merged = _merge_estimates(

@@ -102,8 +102,9 @@ server/
 | --- | --- | --- |
 | Capture | 규칙 기반 | 입력을 작업 단위로 분리하고 긴급도·에너지 추정 |
 | Planner | Copilot + 규칙 폴백 | 작업 묶음을 최대 3개 독립 에이전트로 병렬 분해하고 결정적으로 통합 |
-| Estimator | 규칙 기반 | 행동별 시간과 에너지 수준 추정 |
-| Critic | 규칙 기반 | 추상적인 행동과 15분 초과 행동 반려 |
+| Estimator | Agent Framework FunctionExecutor | 행동별 시간과 에너지 수준 추정 |
+| Contract Validator | Agent Framework FunctionExecutor | 제목·필드 출력 계약 검증 |
+| Critic | Agent Framework fan-in | 추정·계약 결과를 통합하고 추상적 행동 반려 |
 | Picker | 규칙 기반 + 도구 조회 | 시간·이력·모드에 따라 다음 행동 하나 선정 |
 | Coach | 규칙 기반 | 거절된 행동을 30초 수준의 준비 행동으로 강등 |
 
@@ -136,6 +137,11 @@ Planner 출력은 다음 순서로 처리합니다.
 `asyncio.gather`로 동시에 처리합니다. 각 에이전트는 격리된 입력 문맥과 동일한 제한 도구를
 사용합니다. fan-in 단계는 원본 작업 순서로 결과를 정렬하고, 실패한 묶음만 규칙 기반으로
 대체하여 부분 실패가 전체 계획을 막지 않게 합니다.
+
+Planner fan-in 이후에는 Microsoft Agent Framework `WorkflowBuilder`가 행동 목록을
+Estimator와 Contract Validator로 실제 fan-out합니다. `add_fan_in_edges`가 두 결과를
+동기화한 뒤 Critic을 반드시 실행하므로, 시간 추정과 출력 계약 중 하나라도 실패한 행동은
+재계획 루프로 돌아갑니다.
 
 ### Critic 루프
 
@@ -346,6 +352,10 @@ Python 표준 `unittest`만 사용하며 다음 계약을 검증합니다.
 - `done`, `later`, `skip` 상태 전환
 - 3회 연속 거절 시 종료 제안
 - SSE 소비자가 없어도 백그라운드 파이프라인 완료
+- Agent Framework WorkflowBuilder의 추정·계약 fan-out/fan-in
+
+`.github/workflows/ci.yml`이 모든 PR과 `main` push에서 Python 3.12·Node 20 환경으로
+테스트와 프론트엔드 빌드를 자동 실행합니다.
 
 ## 15. Azure 배포
 
@@ -382,7 +392,7 @@ azd up
 1. 세션과 이월 작업이 메모리에만 저장됩니다.
 2. Copilot 호출은 환경에 따라 30~50초가 걸릴 수 있습니다.
 3. Planner fan-in 이후 실행되는 Estimator·Critic·Picker·Coach는 규칙 기반입니다.
-4. CI/CD와 Application Insights 분산 추적은 아직 없습니다.
+4. Application Insights 분산 추적과 OIDC 자동 배포는 아직 없습니다.
 
 ## 17. 완료 기준
 
