@@ -28,6 +28,19 @@ def run_critic(actions: list[dict[str, Any]], estimates: list[dict[str, Any]]) -
     for action in actions:
         minutes = minutes_by_action.get(action['id'], 0)
 
+        # 시간 상한은 표현과 무관하게 항상 본다.
+        # 예전에는 구체적인 어미면 먼저 통과시켜서 "답장 3줄 쓰기 25분"이 그대로 나갔다.
+        if minutes > MAX_ACTION_MINUTES:
+            rejections.append(
+                {
+                    'actionId': action['id'],
+                    'taskId': action['taskId'],
+                    'title': action['title'],
+                    'reason': f'{minutes}분짜리 덩어리라 바로 착수하기 어렵습니다',
+                }
+            )
+            continue
+
         # 구체적인 동작 어미로 끝나면 통과. 추상 패턴보다 먼저 본다.
         if CONCRETE_PATTERN.search(action['title']):
             continue
@@ -39,17 +52,6 @@ def run_critic(actions: list[dict[str, Any]], estimates: list[dict[str, Any]]) -
                     'taskId': action['taskId'],
                     'title': action['title'],
                     'reason': '무엇을 하는지는 있는데 몸이 뭘 하는지가 없습니다',
-                }
-            )
-            continue
-
-        if minutes > MAX_ACTION_MINUTES:
-            rejections.append(
-                {
-                    'actionId': action['id'],
-                    'taskId': action['taskId'],
-                    'title': action['title'],
-                    'reason': f'{minutes}분짜리 덩어리라 바로 착수하기 어렵습니다',
                 }
             )
 

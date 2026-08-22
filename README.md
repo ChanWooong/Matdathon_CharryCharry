@@ -123,6 +123,17 @@ npm run build   # 프론트엔드 빌드 → client/dist
 npm start       # 백엔드 프로덕션 실행 (uvicorn, $PORT || 8000)
 ```
 
+## 테스트
+
+```bash
+cd server
+pip install -r requirements-dev.txt   # 최초 1회
+pytest -q
+```
+
+Critic의 15분 상한, 입력 검증, 프롬프트 인젝션 방어에 대한 회귀 테스트가 들어 있습니다.
+`.github/workflows/ci.yml`이 PR마다 서버 테스트와 클라이언트 빌드를 돌립니다.
+
 ## 프로젝트 구조
 
 ```

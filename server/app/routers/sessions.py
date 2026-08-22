@@ -14,6 +14,10 @@ router = APIRouter(prefix='/sessions', tags=['sessions'])
 MODES = ['sprint', 'minimal']
 DECISIONS = ['done', 'later', 'skip']
 
+# 프롬프트로 그대로 들어가는 값이라 상한을 둔다. 데모용 덤프는 훨씬 짧다.
+MAX_DUMP_CHARS = 2000
+MAX_DUMP_LINES = 30
+
 
 def _error(status: int, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={'success': False, 'message': message})
@@ -28,6 +32,12 @@ async def post_session(request: Request) -> JSONResponse:
 
     if not isinstance(dump, str) or not dump.strip():
         return _error(400, '덤프 내용을 입력해주세요.')
+
+    if len(dump) > MAX_DUMP_CHARS:
+        return _error(400, f'덤프는 {MAX_DUMP_CHARS}자 이내로 입력해주세요.')
+
+    if len([line for line in dump.splitlines() if line.strip()]) > MAX_DUMP_LINES:
+        return _error(400, f'한 번에 담을 수 있는 할 일은 {MAX_DUMP_LINES}개까지입니다.')
 
     if mode not in MODES:
         return _error(400, f"mode는 {' 또는 '.join(MODES)} 여야 합니다.")

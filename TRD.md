@@ -27,7 +27,8 @@
 | 실시간 통신 | Server-Sent Events(SSE) |
 | 상태 저장 | 프로세스 메모리 |
 | 패키지 관리 | npm, pip + venv |
-| 배포 대상 | Azure Static Web Apps, Azure App Service |
+| 배포 대상 | Azure Container Apps (단일 컨테이너에서 API + 정적 파일 서빙) |
+| 인프라 정의 | .NET Aspire AppHost + Azure Developer CLI(`azd`) |
 
 ```mermaid
 flowchart LR
@@ -243,7 +244,7 @@ createdAt
 현재 세션과 이월 작업은 서버 프로세스 메모리에 저장됩니다.
 
 - 서버 재시작 시 모든 데이터가 초기화됩니다.
-- 여러 App Service 인스턴스 사이에 상태가 공유되지 않습니다.
+- 여러 Container Apps 레플리카 사이에 상태가 공유되지 않습니다.
 - 개인정보 또는 원문을 외부 데이터베이스에 저장하지 않습니다.
 
 ## 10. 프론트엔드 상태
@@ -315,35 +316,41 @@ Copilot 인증이 없는 환경에서 즉시 기능을 확인하려면 다음처
 AGENT_MODE=rules npm run dev
 ```
 
-## 14. Azure 배포 요구사항
+## 14. Azure 배포
 
-현재 저장소에는 Azure 인프라 코드와 배포 워크플로가 포함되어 있지 않습니다.
-목표 배포 구조는 다음과 같습니다.
+배포는 .NET Aspire AppHost(`aspire/AppHost/AppHost.cs`)가 인프라를 정의하고
+Azure Developer CLI(`azd`)가 프로비저닝·배포합니다.
 
 | 구성요소 | Azure 서비스 |
 | --- | --- |
-| React 정적 파일 | Azure Static Web Apps |
-| FastAPI | Azure App Service, Linux, Python 3.12 |
-| 환경 변수 | App Service Application Settings |
-| 로그·지표 | Application Insights |
-| 영구 상태가 필요할 경우 | Azure Cosmos DB 또는 Azure Database for PostgreSQL |
+| React 정적 파일 + FastAPI | Azure Container Apps (단일 컨테이너) |
+| 컨테이너 이미지 | Azure Container Registry |
+| 비밀 값 (`GITHUB_TOKEN`) | Container Apps 시크릿 (`secretRef`) |
+| 로그 | Log Analytics workspace |
+| 영구 상태가 필요할 경우 | Azure Cosmos DB 또는 Azure Database for PostgreSQL (미적용) |
 
-배포 시 다음 설정이 필요합니다.
+Aspire의 `PublishWithContainerFiles`가 Vite 빌드 결과를 백엔드 컨테이너의 `./static`으로
+복사하므로, 프론트와 API가 같은 오리진에서 서빙됩니다. 따라서 배포본에는 CORS 설정이
+필요 없고 클라이언트도 상대 경로 `/api`를 그대로 씁니다.
 
-- 클라이언트 `VITE_API_BASE_URL`: App Service URL
-- 서버 `CORS_ORIGIN`: Static Web Apps URL
-- 서버 시작 명령: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- 실제 비밀 값은 저장소가 아니라 Azure Application Settings에서 관리
+```bash
+azd auth login
+azd up
+```
+
+- 서버 `CORS_ORIGIN`: 배포본에서는 불필요 (같은 오리진). 미설정 시 로컬 개발 오리진만 허용합니다.
+- 실제 비밀 값은 저장소가 아니라 `azd` 환경 설정에서 관리하며 컨테이너 시크릿으로 주입됩니다.
+- 라이브 URL은 `README.md`를 참고하세요.
 
 ## 15. 알려진 제한사항
 
 1. 세션과 이월 작업이 메모리에만 저장됩니다.
 2. Copilot 호출은 환경에 따라 30~50초가 걸릴 수 있습니다.
 3. SSE 연결이 종료되면 현재 구현은 실행 중인 파이프라인 task도 취소합니다.
-4. 자동화 테스트가 아직 없습니다.
-5. 입력 길이 제한과 요청 속도 제한이 없습니다.
-6. Azure 인프라 코드와 라이브 배포 URL이 아직 없습니다.
-7. Planner와 Estimator는 데이터 의존성 때문에 실제로 동시에 시작되지 않습니다.
+4. 요청 속도 제한(rate limit)이 없습니다.
+5. Planner와 Estimator는 데이터 의존성 때문에 실제로 동시에 시작되지 않습니다.
+   실제 LLM 에이전트는 Planner 하나이고 Capture·Estimator·Critic·Picker·Coach는 규칙 기반 함수입니다.
+6. 관리 ID·Key Vault·Application Insights·CI/CD가 아직 적용되지 않았습니다.
 
 ## 16. 완료 기준
 
