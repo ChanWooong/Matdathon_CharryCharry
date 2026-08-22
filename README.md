@@ -5,6 +5,9 @@
 
 Pinterest에서 영감을 받은 반응형 카드 보드 UI의 React(Vite) 프론트엔드 + Python/FastAPI 백엔드.
 에이전트 오케스트레이션은 **Microsoft Agent Framework**, 문장 생성은 **GitHub Copilot SDK**를 사용합니다.
+배포는 **.NET Aspire + azd → Azure Container Apps**.
+
+**🌐 배포된 데모: https://api.yellowisland-2590cef7.koreacentral.azurecontainerapps.io/**
 
 > 🤖 AI 코딩 에이전트를 사용한다면 **[AGENTS.md](./AGENTS.md)를 먼저 읽어주세요.**
 > 프로젝트 규칙과 **필수 제약 조건(GitHub Copilot 전용 / Azure 전용)** 이 정리되어 있습니다.
@@ -123,20 +126,40 @@ npm start       # 백엔드 프로덕션 실행 (uvicorn, $PORT || 8000)
 ## 프로젝트 구조
 
 ```
-client/   React + Vite 프론트엔드 (할 일 고르기 → 진행 스트리밍 → 행동 카드)
-server/   FastAPI 백엔드 (app/routers · services · agents · copilot)
+client/         React + Vite 프론트엔드 (할 일 고르기 → 진행 스트리밍 → 행동 카드)
+server/         FastAPI 백엔드 (app/routers · services · agents · copilot)
+aspire/AppHost/ .NET Aspire AppHost (배포 리소스 그래프)
+azure.yaml      azd 설정
 ```
 
 자세한 구조와 코드 컨벤션은 [AGENTS.md](./AGENTS.md)를 참고하세요.
 
 ## 배포
 
+**Azure Container Apps에 배포되어 있습니다.**
+🌐 https://api.yellowisland-2590cef7.koreacentral.azurecontainerapps.io/
+
 배포는 **Azure만** 사용합니다. (타 클라우드/PaaS 사용 금지 — 해커톤 필수 제약)
 
-| 대상 | 서비스 |
-| --- | --- |
-| 프론트엔드 | Azure Static Web Apps |
-| 백엔드 | Azure App Service (Linux, `PYTHON:3.12`) |
-| DB (필요 시) | Azure Database for PostgreSQL / Azure Cosmos DB |
+**.NET Aspire** AppHost가 리소스 그래프를 정의하고 **azd**가 Azure Container Apps로 배포합니다.
+FastAPI 컨테이너 하나가 API(`/api/*`)와 빌드된 React 정적 파일을 함께 서빙합니다.
 
-<!-- TODO: 실제 배포 절차와 리소스 정보를 확정 후 추가해주세요. -->
+| 항목 | 값 |
+| --- | --- |
+| 오케스트레이션 | .NET Aspire 13.5.2 (`aspire/AppHost`) |
+| 배포 대상 | Azure Container Apps (`api`) |
+| 리소스 그룹 / 리전 | `rg-charrycharry` / Korea Central |
+
+필요한 도구: `.NET SDK 10`, `azd`, `az`, Docker Desktop(실행 중).
+
+```bash
+azd auth login && az login          # 최초 1회
+
+# Copilot SDK 토큰 주입 (없으면 LLM이 규칙 기반으로 폴백됩니다)
+azd env set AZURE_GITHUB_TOKEN "$(gh auth token)"
+
+azd up                              # 프로비저닝 + 배포
+azd deploy                          # 코드만 바뀌었을 때
+```
+
+로컬에서 Aspire 대시보드로 띄우려면 `dotnet run --project aspire/AppHost`.
