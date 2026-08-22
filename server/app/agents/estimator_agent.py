@@ -1,4 +1,4 @@
-"""행동의 소요 시간과 에너지를 추정하는 Estimator 에이전트. Planner와 병렬로 실행된다."""
+"""행동의 소요 시간과 에너지를 추정하는 규칙 기반 Estimator."""
 
 import re
 from typing import Any
@@ -15,6 +15,7 @@ MINUTE_RULES: list[tuple[re.Pattern[str], int | None]] = [
 
 HIGH_ENERGY = re.compile(r'(초안|본론|작성|구현|수정|운동|채우기|공부|읽기)')
 LOW_ENERGY = re.compile(r'(적기|열기|꺼내놓기|정하기|찾아두기|누르기|버리기|담기)')
+MAX_ACTION_MINUTES = 15
 
 
 def _estimate_minutes(title: str) -> int:
@@ -23,9 +24,9 @@ def _estimate_minutes(title: str) -> int:
         if not match:
             continue
         if minutes is None:
-            return int(match.group(1))
-        return minutes
-    return 15
+            return min(int(match.group(1)), MAX_ACTION_MINUTES)
+        return min(minutes, MAX_ACTION_MINUTES)
+    return MAX_ACTION_MINUTES
 
 
 def _estimate_energy(title: str, minutes: int) -> str:

@@ -7,7 +7,12 @@ const ENERGY_LABEL = {
 export default function ActionCard({ card, progress, onDecision, busy }) {
   return (
     <section className="panel action">
-      <div className="action-pin" aria-hidden="true">NEXT</div>
+      <div className="action-labels">
+        <div className="action-pin" aria-hidden="true">NEXT</div>
+        <span className="source-badge">
+          {card.source === 'copilot' ? 'Copilot 생성' : card.source === 'mixed' ? 'Copilot + 폴백' : '규칙 기반'}
+        </span>
+      </div>
       <p className="from">{card.taskTitle}</p>
       <h2 className="action-title">{card.title}</h2>
 
@@ -34,7 +39,10 @@ export default function ActionCard({ card, progress, onDecision, busy }) {
 
       <p className="hint">"다음에"를 누르면 오늘 목록에서 빼고 다음번에 미리 담아둡니다.</p>
 
-      <p className="ai-notice">AI가 고른 제안입니다. 결정은 본인이 합니다.</p>
+      <p className="ai-notice">
+        {card.source === 'copilot' ? 'AI가 생성한 행동을 규칙으로 검증했습니다.' : card.source === 'mixed' ? '일부 AI 결과를 안전한 규칙으로 보완했습니다.' : 'AI 연결 실패에 대비한 규칙 기반 제안입니다.'}
+        {' '}결정은 본인이 합니다.
+      </p>
     </section>
   );
 }

@@ -29,7 +29,7 @@ export default function AgentTrace({ events }) {
   const lastIndex = events.length - 1;
 
   return (
-    <section className="panel">
+    <section className="panel" aria-live="polite" aria-busy="true">
       <p className="eyebrow">AGENT BOARD</p>
       <h2>정리하는 중</h2>
       <ul className="trace">
