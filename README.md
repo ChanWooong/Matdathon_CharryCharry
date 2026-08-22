@@ -14,7 +14,7 @@ Pinterest에서 영감을 받은 반응형 카드 보드 UI의 React(Vite) 프�
 작업 분해는 Copilot SDK 에이전트가 하므로 "유튜브 보기" 같은 임의의 입력도 맥락에 맞게 처리하고,
 쪼갤 필요가 없는 일은 억지로 나누지 않습니다.
 **오늘의 시퀀스는 처음 한 번(30~50초)에 전부 만들어지고**, 이후 카드 전환은 즉시 넘어갑니다.
-상세 기획은 [PROJECT_PLAN.md](./PROJECT_PLAN.md) 참고.
+상세 기획은 [PROJECT_PLAN.md](./PROJECT_PLAN.md), 기술 설계는 [TRD.md](./TRD.md) 참고.
 
 ## 요구 사항
 
