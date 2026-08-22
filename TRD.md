@@ -35,9 +35,16 @@ flowchart LR
     U <-->|SSE| API
     API --> O[Orchestrator]
     O --> C[Capture]
-    O --> P[Planner]
-    P -->|GitHubCopilotAgent| SDK[GitHub Copilot SDK]
-    P --> E[Estimator]
+    O -->|fan-out| P1[Planner 1]
+    O -->|fan-out| P2[Planner 2]
+    O -->|fan-out| P3[Planner 3]
+    P1 -->|GitHubCopilotAgent| SDK[GitHub Copilot SDK]
+    P2 -->|GitHubCopilotAgent| SDK
+    P3 -->|GitHubCopilotAgent| SDK
+    P1 --> FI[deterministic fan-in]
+    P2 --> FI
+    P3 --> FI
+    FI --> E[Estimator]
     E --> CR[Critic]
     CR -->|반려 시 재계획| P
     CR --> PK[Picker]
@@ -94,7 +101,7 @@ server/
 | 단계 | 구현 방식 | 책임 |
 | --- | --- | --- |
 | Capture | 규칙 기반 | 입력을 작업 단위로 분리하고 긴급도·에너지 추정 |
-| Planner | Copilot + 규칙 폴백 | 작업을 최대 3개의 물리적 행동으로 분해하고 이유 생성 |
+| Planner | Copilot + 규칙 폴백 | 작업 묶음을 최대 3개 독립 에이전트로 병렬 분해하고 결정적으로 통합 |
 | Estimator | 규칙 기반 | 행동별 시간과 에너지 수준 추정 |
 | Critic | 규칙 기반 | 추상적인 행동과 15분 초과 행동 반려 |
 | Picker | 규칙 기반 + 도구 조회 | 시간·이력·모드에 따라 다음 행동 하나 선정 |
@@ -124,6 +131,11 @@ Planner 출력은 다음 순서로 처리합니다.
 4. 작업 제목 또는 입력 순서로 원본 작업과 연결
 5. 작업당 최대 3개 행동으로 제한
 6. 파싱 실패, 타임아웃, SDK 오류 시 규칙 기반 플레이북 사용
+
+초기 작업은 최대 3개 묶음으로 나뉘며 각 묶음은 독립된 `GitHubCopilotAgent`가
+`asyncio.gather`로 동시에 처리합니다. 각 에이전트는 격리된 입력 문맥과 동일한 제한 도구를
+사용합니다. fan-in 단계는 원본 작업 순서로 결과를 정렬하고, 실패한 묶음만 규칙 기반으로
+대체하여 부분 실패가 전체 계획을 막지 않게 합니다.
 
 ### Critic 루프
 
@@ -266,6 +278,8 @@ API 호출은 `client/src/api/`에서 관리하며 컴포넌트는 직접 `fetch
 - 존재하지 않는 세션은 `404`를 반환합니다.
 - Copilot 오류는 서버 로그에 기록하고 규칙 기반 결과로 전환합니다.
 - SSE 파이프라인 오류는 `error` 이벤트로 프론트엔드에 전달합니다.
+- SSE 연결과 파이프라인 task의 수명을 분리해 연결 종료 후에도 분석을 계속합니다.
+- 재연결된 브라우저에는 누적 trace와 완성된 카드를 다시 전송합니다.
 - 프론트엔드는 API 및 SSE 오류 메시지를 화면에 표시합니다.
 
 ## 12. 보안 및 책임 있는 AI
@@ -278,17 +292,20 @@ API 호출은 `client/src/api/`에서 관리하며 컴포넌트는 직접 `fetch
 - 사용자는 AI 결과를 완료, 미룸, 거절할 수 있습니다.
 - 카드에 `Copilot 생성` 또는 `규칙 기반` 출처를 표시합니다.
 - 입력은 2,000자, 한 요청당 작업은 30개로 제한합니다.
+- 세션 생성은 클라이언트별 분당 30회로 제한합니다.
+- 사용자 입력은 JSON 데이터로 격리하고 입력 내부의 지시를 따르지 않도록 명시합니다.
+- 모델 행동 제목은 40자, 이유는 200자로 제한하고 잘못된 묶음만 규칙으로 대체합니다.
+- 기본 CORS는 교차 오리진을 허용하지 않으며 명시된 오리진만 사용합니다.
+- 응답에 요청 ID, MIME sniffing·frame·referrer·권한 제한 헤더를 추가합니다.
 - 처리되지 않은 500 오류는 내부 예외를 노출하지 않고 서버 로그에만 기록합니다.
 - 토큰과 자격 증명을 소스 코드에 저장하지 않습니다.
 - LLM 실패 시 핵심 기능을 유지하는 규칙 기반 폴백이 있습니다.
 
-### 배포 전 필수 보완
+### 추가 보완 후보
 
-- 요청 속도 제한
-- 운영 환경 CORS 허용 목록 필수화
-- 사용자 입력의 프롬프트 인젝션 패턴 검사
-- 모델 출력의 제목 길이와 필드별 서버 검증
-- 요청 ID 및 구조화 로그
+- 영구 사용자 데이터가 생길 경우 삭제·보존 정책
+- 관리 ID와 Key Vault 기반 Copilot 자격 증명
+- Application Insights 분산 추적과 경보
 
 ## 13. 로컬 실행
 
@@ -316,7 +333,21 @@ Copilot 인증이 없는 환경에서 즉시 기능을 확인하려면 다음처
 AGENT_MODE=rules npm run dev
 ```
 
-## 14. Azure 배포
+## 14. 자동화 테스트
+
+```bash
+npm test
+```
+
+Python 표준 `unittest`만 사용하며 다음 계약을 검증합니다.
+
+- 규칙 폴백 전체 파이프라인과 출처
+- 모든 행동이 15분 이하
+- `done`, `later`, `skip` 상태 전환
+- 3회 연속 거절 시 종료 제안
+- SSE 소비자가 없어도 백그라운드 파이프라인 완료
+
+## 15. Azure 배포
 
 라이브 서비스:
 <https://api.yellowisland-2590cef7.koreacentral.azurecontainerapps.io/>
@@ -332,7 +363,7 @@ API와 React 앱을 동일 오리진에서 제공합니다.
 | 실행 환경 | Azure Container Apps |
 | 리소스 그룹 / 리전 | `rg-charrycharry` / Korea Central |
 | 상태 점검 | `/api/health` HTTP health check |
-| 로그 | Container Apps Log Analytics |
+| 로그 | Container Apps Log Analytics: 처리 시간·출처·작업 수·결정 이벤트 |
 | Copilot 인증 | Aspire secret parameter → Container Apps secret |
 
 ```bash
@@ -346,16 +377,14 @@ azd up
 `PublishWithContainerFiles`로 프론트엔드를 백엔드 컨테이너에 포함하고,
 `GITHUB_TOKEN`을 평문 소스가 아닌 Container Apps secret으로 전달합니다.
 
-## 15. 알려진 제한사항
+## 16. 알려진 제한사항
 
 1. 세션과 이월 작업이 메모리에만 저장됩니다.
 2. Copilot 호출은 환경에 따라 30~50초가 걸릴 수 있습니다.
-3. SSE 연결이 종료되면 현재 구현은 실행 중인 파이프라인 task도 취소합니다.
-4. 자동화 테스트가 아직 없습니다.
-5. 요청 속도 제한이 아직 없습니다.
-6. Planner와 Estimator는 데이터 의존성 때문에 실제로 동시에 시작되지 않습니다.
+3. Planner fan-in 이후 실행되는 Estimator·Critic·Picker·Coach는 규칙 기반입니다.
+4. CI/CD와 Application Insights 분산 추적은 아직 없습니다.
 
-## 16. 완료 기준
+## 17. 완료 기준
 
 - 추천 카드와 직접 입력으로 작업을 담을 수 있습니다.
 - 두 실행 모드가 서로 다른 선택 전략을 적용합니다.
@@ -364,4 +393,5 @@ azd up
 - 세 결정 버튼이 올바르게 다음 상태로 전환됩니다.
 - 3회 연속 거부 시 종료 제안을 표시합니다.
 - 프론트엔드 프로덕션 빌드가 성공합니다.
+- 자동화된 핵심 파이프라인 계약 테스트가 통과합니다.
 - Azure Container Apps에서 프론트엔드와 API가 동일 HTTPS 오리진으로 통신합니다.

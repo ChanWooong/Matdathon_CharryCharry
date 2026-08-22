@@ -107,7 +107,9 @@ export default function TaskPicker({ onSubmit, disabled }) {
 
         <form className="add-row" onSubmit={handleAdd}>
           <span aria-hidden="true">⌕</span>
+          <label className="sr-only" htmlFor="custom-task">직접 할 일 입력</label>
           <input
+            id="custom-task"
             type="text"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -153,6 +155,7 @@ export default function TaskPicker({ onSubmit, disabled }) {
             type="button"
             className={mode === 'sprint' ? 'mode selected' : 'mode'}
             onClick={() => setMode('sprint')}
+            aria-pressed={mode === 'sprint'}
             disabled={disabled}
           >
             <strong>달릴 수 있음</strong>
@@ -162,6 +165,7 @@ export default function TaskPicker({ onSubmit, disabled }) {
             type="button"
             className={mode === 'minimal' ? 'mode selected' : 'mode'}
             onClick={() => setMode('minimal')}
+            aria-pressed={mode === 'minimal'}
             disabled={disabled}
           >
             <strong>다 귀찮음</strong>

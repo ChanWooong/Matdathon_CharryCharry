@@ -33,8 +33,10 @@ export function fetchCarryover() {
 }
 
 // 에이전트 진행 상황 SSE 구독. 정리 함수를 돌려준다.
-export function streamSession({ sessionId, onEvent, onError }) {
+export function streamSession({ sessionId, onEvent, onError, onOpen }) {
   const source = new EventSource(`${BASE_URL}/api/sessions/${sessionId}/events`);
+
+  source.onopen = () => onOpen?.();
 
   source.onmessage = (event) => {
     const parsed = JSON.parse(event.data);
@@ -46,8 +48,7 @@ export function streamSession({ sessionId, onEvent, onError }) {
   };
 
   source.onerror = () => {
-    source.close();
-    onError?.(new Error('에이전트 연결이 끊겼습니다.'));
+    onError?.(new Error('연결이 불안정해 다시 연결하고 있습니다.'));
   };
 
   return () => source.close();

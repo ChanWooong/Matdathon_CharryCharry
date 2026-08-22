@@ -36,7 +36,11 @@ export default function NextActionPage() {
       setPhase('picking');
       return;
     }
-    setEvents((prev) => [...prev, event]);
+    setEvents((prev) => (
+      event.at && prev.some((entry) => entry.at === event.at)
+        ? prev
+        : [...prev, event]
+    ));
   }, []);
 
   async function handleSubmit({ dump, mode }) {
@@ -53,6 +57,7 @@ export default function NextActionPage() {
         sessionId: session.sessionId,
         onEvent: handleEvent,
         onError: (err) => setError(err.message),
+        onOpen: () => setError(null),
       });
     } catch (err) {
       setError(err.message);
@@ -117,7 +122,7 @@ export default function NextActionPage() {
           </section>
         )}
 
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
 
         {(phase === 'card' || phase === 'finished') && <TodaySummary progress={progress} />}
 

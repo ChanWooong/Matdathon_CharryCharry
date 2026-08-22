@@ -7,6 +7,7 @@
 import logging
 import os
 from pathlib import Path
+from uuid import uuid4
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
@@ -21,9 +22,9 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 app = FastAPI(title='지금 이거만 (Next Action 에이전트)')
 
-# 값이 없으면 개발 편의를 위해 모든 오리진을 허용한다. 배포 시에는 반드시 설정할 것.
+# 로컬은 Vite proxy, 배포는 동일 오리진이므로 기본적으로 교차 오리진을 허용하지 않는다.
 cors_origin = os.getenv('CORS_ORIGIN')
-allow_origins = [o.strip() for o in cors_origin.split(',')] if cors_origin else ['*']
+allow_origins = [o.strip() for o in cors_origin.split(',') if o.strip()] if cors_origin else []
 
 app.add_middleware(
     CORSMiddleware,
@@ -31,6 +32,19 @@ app.add_middleware(
     allow_methods=['*'],
     allow_headers=['*'],
 )
+
+
+@app.middleware('http')
+async def add_security_headers(request: Request, call_next):
+    request_id = str(uuid4())
+    response = await call_next(request)
+    response.headers['X-Request-ID'] = request_id
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Referrer-Policy'] = 'same-origin'
+    response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
+    return response
+
 
 app.include_router(health.router, prefix='/api')
 app.include_router(sessions.router, prefix='/api')
@@ -48,8 +62,8 @@ async def not_found_handler(request: Request, _exc: Exception) -> JSONResponse:
 
 
 @app.exception_handler(Exception)
-async def unhandled_error_handler(_request: Request, exc: Exception) -> JSONResponse:
-    logger.exception('처리되지 않은 서버 오류', exc_info=exc)
+async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception('처리되지 않은 서버 오류 path=%s', request.url.path)
     return JSONResponse(
         status_code=500,
         content={'success': False, 'message': '일시적인 서버 오류가 발생했습니다.'},

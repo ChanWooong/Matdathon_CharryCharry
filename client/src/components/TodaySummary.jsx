@@ -22,7 +22,14 @@ export default function TodaySummary({ progress }) {
           {done}/{total}개 · 전체 {formatMinutes(totalMinutes)}
         </span>
       </div>
-      <div className="summary-bar">
+      <div
+        className="summary-bar"
+        role="progressbar"
+        aria-label="오늘 할 일 진행률"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow={ratio}
+      >
         <div className="summary-fill" style={{ width: `${ratio}%` }} />
       </div>
     </section>
