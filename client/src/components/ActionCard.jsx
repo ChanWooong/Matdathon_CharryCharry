@@ -6,25 +6,18 @@ const ENERGY_LABEL = {
 
 export default function ActionCard({ card, progress, onDecision, busy }) {
   return (
-    <section className="card action-card">
-      <p className="eyebrow">{card.taskTitle}</p>
+    <section className="panel action">
+      <p className="from">{card.taskTitle}</p>
       <h2 className="action-title">{card.title}</h2>
 
       <p className="meta">
-        <span>{card.minutes}분</span>
-        <span>{ENERGY_LABEL[card.energy] ?? card.energy}</span>
-        {progress && (
-          <span>
-            오늘 {progress.done}/{progress.total} 완료
-          </span>
-        )}
+        {card.minutes}분 · {ENERGY_LABEL[card.energy] ?? card.energy}
+        {progress && ` · 오늘 ${progress.done}/${progress.total}`}
       </p>
 
-      {card.demotedFrom && (
-        <p className="demoted">Coach가 "{card.demotedFrom}"에서 낮췄습니다</p>
-      )}
+      {card.demotedFrom && <p className="note">"{card.demotedFrom}"에서 낮췄습니다</p>}
 
-      <p className="reason">🎯 {card.reason}</p>
+      <p className="reason">{card.reason}</p>
 
       <div className="decisions">
         <button type="button" className="primary" onClick={() => onDecision('done')} disabled={busy}>
@@ -38,7 +31,7 @@ export default function ActionCard({ card, progress, onDecision, busy }) {
         </button>
       </div>
 
-      <p className="ai-notice">AI가 생성한 제안입니다. 선택은 항상 사용자가 합니다.</p>
+      <p className="ai-notice">AI가 고른 제안입니다. 결정은 본인이 합니다.</p>
     </section>
   );
 }

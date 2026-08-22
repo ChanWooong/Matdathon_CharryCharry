@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import DumpForm from '../components/DumpForm.jsx';
+import TaskPicker from '../components/TaskPicker.jsx';
 import AgentTrace from '../components/AgentTrace.jsx';
 import ActionCard from '../components/ActionCard.jsx';
 import { createSession, streamSession, submitDecision } from '../api/sessions.js';
 
 export default function NextActionPage() {
-  const [phase, setPhase] = useState('dump');
+  const [phase, setPhase] = useState('picking');
   const [sessionId, setSessionId] = useState(null);
   const [events, setEvents] = useState([]);
   const [card, setCard] = useState(null);
@@ -31,7 +31,7 @@ export default function NextActionPage() {
     }
     if (event.type === 'error') {
       setError(event.message);
-      setPhase('dump');
+      setPhase('picking');
       return;
     }
     setEvents((prev) => [...prev, event]);
@@ -54,7 +54,7 @@ export default function NextActionPage() {
       });
     } catch (err) {
       setError(err.message);
-      setPhase('dump');
+      setPhase('picking');
     }
   }
 
@@ -67,7 +67,7 @@ export default function NextActionPage() {
       if (result.card) {
         setCard(result.card);
       } else {
-        setFinishMessage(result.message ?? '오늘 할 행동을 모두 비웠습니다.');
+        setFinishMessage(result.message ?? '오늘 할 일을 다 비웠습니다.');
         setPhase('finished');
       }
     } catch (err) {
@@ -79,7 +79,7 @@ export default function NextActionPage() {
 
   function handleReset() {
     closeStreamRef.current?.();
-    setPhase('dump');
+    setPhase('picking');
     setSessionId(null);
     setEvents([]);
     setCard(null);
@@ -90,41 +90,32 @@ export default function NextActionPage() {
 
   return (
     <main className="app">
-      <h1>지금 이거만</h1>
-      <p className="subtitle">할 일을 관리하지 않습니다. 결정과 착수를 대신합니다.</p>
+      <header>
+        <h1>아맞다 해야해</h1>
+        <p className="subtitle">할 일을 관리하지 않습니다. 다음 하나만 골라줍니다.</p>
+      </header>
 
-      {error && <p className="status error">❌ {error}</p>}
+      {error && <p className="error">{error}</p>}
 
-      {phase === 'dump' && <DumpForm onSubmit={handleSubmit} disabled={busy} />}
+      {phase === 'picking' && <TaskPicker onSubmit={handleSubmit} disabled={busy} />}
 
       {phase === 'processing' && <AgentTrace events={events} />}
 
       {phase === 'card' && card && (
         <>
-          <ActionCard
-            card={card}
-            progress={progress}
-            onDecision={handleDecision}
-            busy={busy}
-          />
+          <ActionCard card={card} progress={progress} onDecision={handleDecision} busy={busy} />
           <button type="button" className="link" onClick={handleReset}>
-            처음부터 다시 던지기
+            처음부터 다시
           </button>
         </>
       )}
 
       {phase === 'finished' && (
-        <section className="card finished">
-          <h2>🏁 {finishMessage}</h2>
-          {progress && (
-            <p className="meta">
-              <span>
-                오늘 {progress.done}개 완료
-              </span>
-            </p>
-          )}
-          <button type="button" className="primary" onClick={handleReset}>
-            다시 던지기
+        <section className="panel">
+          <h2>{finishMessage}</h2>
+          {progress && <p className="meta">오늘 {progress.done}개 했습니다</p>}
+          <button type="button" className="primary wide" onClick={handleReset}>
+            다시 시작
           </button>
         </section>
       )}
