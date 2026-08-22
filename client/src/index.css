@@ -194,6 +194,25 @@ button.mode.selected {
   color: #8a6d00;
 }
 
+.trace .waiting .marker {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.trace .elapsed {
+  color: #8b949e;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .detail {
   margin: 4px 0 0;
   padding-left: 16px;

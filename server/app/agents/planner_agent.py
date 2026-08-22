@@ -1,12 +1,37 @@
-"""작업을 물리적 행동으로 분해하는 Planner 에이전트."""
+"""작업을 물리적 행동으로 분해하는 Planner 에이전트.
+
+기본 경로는 Copilot SDK 에이전트다. 임의의 입력("유튜브 보기", "낮잠 자기")에도
+맞는 행동이 나와야 하고, 쪼갤 필요 없는 일은 1개로 둬야 하는데 정규식 템플릿으로는
+불가능하기 때문이다. 호출 실패·타임아웃 시에만 아래 플레이북으로 폴백한다.
+"""
 
 import re
 from typing import Any, Callable
 
+from ..copilot import ask_copilot_json
 from ..services.session_store import create_id
 
-# 작업 유형별 물리적 행동 분해 템플릿.
-# coarse는 1차 계획(추상적일 수 있음), fine은 Critic 반려 후의 재계획이다.
+# 한 작업을 몇 개까지 쪼갤지. 이보다 많으면 오늘 할 일이 아니라 목록이 된다.
+MAX_ACTIONS_PER_TASK = 4
+
+INSTRUCTIONS = """당신은 미루는 사람을 대신해 '다음 물리적 행동'을 정하는 플래너입니다.
+사용자가 던진 할 일을 지금 당장 몸으로 시작할 수 있는 행동으로 바꿉니다.
+
+규칙:
+1. 행동은 "몸이 무엇을 하는지"가 보여야 합니다. "정리하기", "알아보기", "준비하기" 같은
+   머릿속 동사는 금지입니다. "노트 열기", "제목 한 줄 적기", "재생 버튼 누르기"처럼 씁니다.
+2. 첫 행동은 반드시 2분 안에 끝나는 것으로 둡니다. 착수 장벽을 없애는 것이 목적입니다.
+3. 쪼갤 필요가 없는 일은 쪼개지 마세요. 여가·휴식·짧은 용무("유튜브 보기", "낮잠 자기",
+   "물 마시기")는 행동 1개면 충분합니다. 이런 일을 3단계로 나누면 사용자를 짜증나게 합니다.
+4. 한 작업당 행동은 최대 4개입니다.
+5. 사용자가 쓴 표현과 맥락을 그대로 살립니다. 문서 작업이 아닌 일에 "첫 줄 적기" 같은
+   글쓰기 표현을 붙이지 마세요.
+6. 한국어로, 각 행동은 20자 이내로 씁니다.
+
+출력은 아래 형태의 JSON 배열만 내놓습니다. 설명이나 코드펜스를 붙이지 마세요.
+[{"task": "<입력받은 작업 제목 그대로>", "actions": ["행동1", "행동2"]}]"""
+
+# LLM 호출이 실패했을 때만 쓰는 폴백 템플릿.
 PLAYBOOKS: list[dict[str, Any]] = [
     {
         'pattern': re.compile(r'(보고서|기획|문서|자료|글|원고|논문|발표)'),
@@ -64,17 +89,21 @@ def _find_playbook(title: str) -> dict[str, Callable[[str], list[str]]] | None:
 
 
 def _fallback_titles(title: str, refine: bool) -> list[str]:
+    """어느 플레이북에도 안 걸리는 작업.
+
+    어떤 종류의 일인지 알 수 없으므로 글쓰기 같은 특정 작업을 전제하지 않고,
+    쪼개지 않은 채 착수 장벽만 낮춘다.
+    """
     if not refine:
         return [f'{title} 끝내기']
-    return [f'{title} 첫 줄만 적기', f'{title} 10분만 해보기', f'{title} 마무리하기']
+    return [f'{title} 지금 5분만 해보기']
 
 
-def run_planner(
+def _plan_by_rules(
     tasks: list[dict[str, Any]],
-    round_index: int = 0,
-    rejected_task_ids: list[str] | None = None,
-) -> dict[str, Any]:
-    """round 0은 1차 계획, round 1 이상은 Critic 반려 후의 재계획이다."""
+    round_index: int,
+    rejected_task_ids: list[str] | None,
+) -> list[dict[str, Any]]:
     actions: list[dict[str, Any]] = []
 
     for task in tasks:
@@ -88,21 +117,100 @@ def run_planner(
         else:
             titles = _fallback_titles(task['title'], should_refine)
 
-        for index, title in enumerate(titles):
-            actions.append(
-                {
-                    'id': create_id('act'),
-                    'taskId': task['id'],
-                    'taskTitle': task['title'],
-                    'title': title,
-                    'order': index,
-                    'status': 'pending',
-                }
-            )
+        actions.extend(_build_actions(task, titles))
+
+    return actions
+
+
+def _build_actions(task: dict[str, Any], titles: list[str]) -> list[dict[str, Any]]:
+    return [
+        {
+            'id': create_id('act'),
+            'taskId': task['id'],
+            'taskTitle': task['title'],
+            'title': title,
+            'order': index,
+            'status': 'pending',
+        }
+        for index, title in enumerate(titles)
+    ]
+
+
+def _parse_plan(payload: Any, tasks: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
+    """LLM 응답을 행동 목록으로 변환한다. 형태가 어긋나면 None."""
+    if not isinstance(payload, list) or not payload:
+        return None
+
+    remaining = {task['title']: task for task in tasks}
+    actions: list[dict[str, Any]] = []
+
+    for index, entry in enumerate(payload):
+        if not isinstance(entry, dict):
+            return None
+
+        # 모델이 제목을 살짝 바꿔 돌려주는 경우가 있어 순서로도 매칭한다.
+        task = remaining.pop(entry.get('task'), None)
+        if task is None:
+            task = tasks[index] if index < len(tasks) else None
+            if task is None or task['title'] not in remaining:
+                continue
+            remaining.pop(task['title'], None)
+
+        titles = [
+            str(title).strip()
+            for title in (entry.get('actions') or [])
+            if str(title).strip()
+        ][:MAX_ACTIONS_PER_TASK]
+
+        if not titles:
+            continue
+
+        actions.extend(_build_actions(task, titles))
+
+    return actions or None
+
+
+async def run_planner(
+    tasks: list[dict[str, Any]],
+    round_index: int = 0,
+    rejected_task_ids: list[str] | None = None,
+) -> dict[str, Any]:
+    """round 0은 1차 계획, round 1 이상은 Critic 반려 후의 재계획이다."""
+    target_tasks = tasks
+    if round_index > 0 and rejected_task_ids is not None:
+        # 반려되지 않은 작업까지 다시 흔들면 계획이 매번 바뀌어 보인다.
+        target_tasks = [t for t in tasks if t['id'] in rejected_task_ids] or tasks
+
+    prompt = _build_prompt(target_tasks, round_index)
+    payload = await ask_copilot_json(
+        name='Planner', instructions=INSTRUCTIONS, prompt=prompt
+    )
+    actions = _parse_plan(payload, target_tasks) if payload is not None else None
+    source = 'Copilot'
+
+    if actions is None:
+        actions = _plan_by_rules(target_tasks, round_index, rejected_task_ids)
+        source = '규칙 기반'
+
+    if target_tasks is not tasks:
+        # 반려되지 않은 작업의 계획은 그대로 살려둔다.
+        kept_ids = {t['id'] for t in target_tasks}
+        actions = _plan_by_rules([t for t in tasks if t['id'] not in kept_ids], 0, None) + actions
 
     summary = (
-        f'{len(actions)}개 행동으로 1차 분해'
+        f'{len(actions)}개 행동으로 1차 분해 ({source})'
         if round_index == 0
-        else f'반려된 작업 재분해 → 총 {len(actions)}개 행동'
+        else f'반려된 작업 재분해 → 총 {len(actions)}개 행동 ({source})'
     )
     return {'actions': actions, 'summary': summary}
+
+
+def _build_prompt(tasks: list[dict[str, Any]], round_index: int) -> str:
+    listed = '\n'.join(f'- {task["title"]}' for task in tasks)
+    retry_note = (
+        '\n\n이전 계획이 "몸이 뭘 하는지 안 보인다"는 이유로 반려됐습니다. '
+        '더 구체적인 동작으로 다시 써주세요.'
+        if round_index > 0
+        else ''
+    )
+    return f'다음 할 일을 각각 물리적 행동으로 바꿔주세요.\n\n{listed}{retry_note}'

@@ -90,9 +90,19 @@
 
 오케스트레이션(`orchestrator.py`)은 **병렬 fan-out/fan-in · Critic 루프 · 도구 호출 · 동적 핸드오프** 4가지 패턴을 씁니다.
 
-**LLM 호출 범위(`AGENT_MODE`)** — 에이전트 호출은 수십 초가 걸려 6개를 전부 LLM으로 돌리면 데모가 불가능합니다.
-그래서 판단 로직은 결정적인 규칙 기반으로 두고, `AGENT_MODE=copilot` 일 때 **Picker의 "선정 이유" 문장만**
-`GitHubCopilotAgent`(Agent Framework + Copilot SDK)가 생성합니다. 타임아웃·예외 시 규칙 기반 문장으로 폴백합니다.
+**LLM 호출 범위(`AGENT_MODE`)** — 기본값은 `copilot` 입니다.
+`GitHubCopilotAgent`(Agent Framework + Copilot SDK)가 담당하는 것은 두 가지입니다.
+
+| 에이전트 | LLM이 하는 일 | 이유 |
+| --- | --- | --- |
+| **Planner** | 작업 → 물리적 행동 분해 | 정규식 템플릿으로는 "유튜브 보기" 같은 임의 입력을 감당할 수 없고, 쪼갤 필요 없는 일까지 3단계로 쪼개는 문제가 있었습니다 |
+| **Picker** | "왜 이걸 골랐는지" 문장 | 선정 자체는 규칙 기반 점수, 말투만 LLM |
+
+나머지(Capture·Estimator·Critic·Coach)는 규칙 기반입니다. LLM 호출이 30~50초 걸려 6개 전부를 LLM으로 돌리면 데모가 불가능하기 때문입니다.
+
+- 모든 LLM 호출은 **타임아웃(기본 60초)·예외 시 규칙 기반으로 폴백**합니다. 데모가 멈추면 안 됩니다.
+- `AGENT_MODE=rules` 는 네트워크가 막혔을 때 쓰는 **비상 스위치**입니다. 기본값으로 되돌리지 마세요.
+- 새 에이전트를 LLM으로 만들 때도 **반드시 규칙 기반 폴백을 함께** 넣습니다.
 
 ---
 

@@ -6,6 +6,7 @@
 import asyncio
 from typing import Any, Callable
 
+from ..copilot import copilot_enabled
 from ..services.agent_tools import record_decision
 from ..services.session_store import now_iso
 from .capture_agent import run_capture
@@ -118,19 +119,21 @@ async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
                 'agent': 'Planner ∥ Estimator',
                 'state': 'running',
                 'message': (
-                    '병렬 분해·추정 중...'
+                    ('Copilot이 행동으로 분해하는 중... (최대 1분)' if copilot_enabled() else '병렬 분해·추정 중...')
                     if round_index == 0
                     else f'재계획 {round_index}회차 병렬 실행 중...'
                 ),
             }
         )
 
-        # Fan-out: 두 에이전트를 동시에 실행하고 결과를 모은다(fan-in).
+        # Planner(LLM)가 끝나야 추정할 행동이 생기므로 분해를 먼저 하고,
+        # 추정은 fan-out으로 붙인다.
+        plan_result = await run_planner(session['tasks'], round_index, rejected_task_ids)
+
         async def delayed(value: Any) -> Any:
             await asyncio.sleep(STEP_DELAY_SECONDS)
             return value
 
-        plan_result = run_planner(session['tasks'], round_index, rejected_task_ids)
         plan_result, estimate_result = await asyncio.gather(
             delayed(plan_result),
             delayed(run_estimator(plan_result['actions'])),

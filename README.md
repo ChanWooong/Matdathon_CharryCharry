@@ -11,6 +11,8 @@ React(Vite) 프론트엔드 + Python/FastAPI 백엔드.
 
 밀린 일을 카드에서 골라 담으면 에이전트 6개(Capture / Planner / Estimator / Critic / Picker / Coach)가
 분해·추정·검증·선정을 거쳐 **다음 물리적 행동 1개**만 남깁니다.
+작업 분해는 Copilot SDK 에이전트가 하므로 "유튜브 보기" 같은 임의의 입력도 맥락에 맞게 처리하고,
+쪼갤 필요가 없는 일은 억지로 나누지 않습니다. (첫 응답까지 30~50초 걸립니다)
 상세 기획은 [PROJECT_PLAN.md](./PROJECT_PLAN.md) 참고.
 
 ## 요구 사항
@@ -49,8 +51,8 @@ cp client/.env.example client/.env
 | `server/.env` | `PORT` | 서버 포트 (기본 8000). Azure에서는 자동 주입되므로 설정하지 않음 |
 | `server/.env` | `CORS_ORIGIN` | 허용 오리진 (기본 `http://localhost:5173`) |
 | `client/.env` | `VITE_API_BASE_URL` | 백엔드 주소. 로컬은 비워두면 Vite proxy가 처리 |
-| `server/.env` | `AGENT_MODE` | `rules`(기본) 또는 `copilot`. `copilot` 이면 Picker의 선정 이유를 Copilot SDK가 생성 |
-| `server/.env` | `COPILOT_TIMEOUT_SECONDS` | Copilot 호출 타임아웃 (기본 20초). 초과하면 규칙 기반 문장으로 폴백 |
+| `server/.env` | `AGENT_MODE` | `copilot`(기본) 또는 `rules`. `copilot` 이면 Planner의 작업 분해와 Picker의 선정 이유를 Copilot SDK가 생성 |
+| `server/.env` | `COPILOT_TIMEOUT_SECONDS` | Copilot 호출 타임아웃 (기본 60초). 초과하면 규칙 기반 결과로 폴백 |
 
 실제 `.env` 파일은 **커밋하지 않습니다.**
 
