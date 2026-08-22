@@ -194,6 +194,25 @@ button.mode.selected {
   color: #8a6d00;
 }
 
+.trace .waiting .marker {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.trace .elapsed {
+  color: #8b949e;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .detail {
   margin: 4px 0 0;
   padding-left: 16px;
@@ -263,4 +282,55 @@ button.mode.selected {
   .decisions {
     flex-direction: column;
   }
+}
+
+.summary {
+  margin: 0 0 14px;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.summary-row strong {
+  font-size: 16px;
+}
+
+.summary-sub {
+  color: #6a737d;
+  font-size: 13px;
+}
+
+.summary-bar {
+  margin-top: 6px;
+  height: 4px;
+  border-radius: 2px;
+  background: #e6e8eb;
+  overflow: hidden;
+}
+
+.summary-fill {
+  height: 100%;
+  background: #1f6feb;
+  transition: width 0.3s ease;
+}
+
+.carryover-note {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: #1f6feb;
+}
+
+.task-list .tag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #eaf1fb;
+  color: #1f6feb;
+  font-size: 11px;
+  font-style: normal;
 }

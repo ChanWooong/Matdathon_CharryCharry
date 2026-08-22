@@ -11,6 +11,9 @@ React(Vite) 프론트엔드 + Python/FastAPI 백엔드.
 
 밀린 일을 카드에서 골라 담으면 에이전트 6개(Capture / Planner / Estimator / Critic / Picker / Coach)가
 분해·추정·검증·선정을 거쳐 **다음 물리적 행동 1개**만 남깁니다.
+작업 분해는 Copilot SDK 에이전트가 하므로 "유튜브 보기" 같은 임의의 입력도 맥락에 맞게 처리하고,
+쪼갤 필요가 없는 일은 억지로 나누지 않습니다.
+**오늘의 시퀀스는 처음 한 번(30~50초)에 전부 만들어지고**, 이후 카드 전환은 즉시 넘어갑니다.
 상세 기획은 [PROJECT_PLAN.md](./PROJECT_PLAN.md) 참고.
 
 ## 요구 사항
@@ -49,8 +52,8 @@ cp client/.env.example client/.env
 | `server/.env` | `PORT` | 서버 포트 (기본 8000). Azure에서는 자동 주입되므로 설정하지 않음 |
 | `server/.env` | `CORS_ORIGIN` | 허용 오리진 (기본 `http://localhost:5173`) |
 | `client/.env` | `VITE_API_BASE_URL` | 백엔드 주소. 로컬은 비워두면 Vite proxy가 처리 |
-| `server/.env` | `AGENT_MODE` | `rules`(기본) 또는 `copilot`. `copilot` 이면 Picker의 선정 이유를 Copilot SDK가 생성 |
-| `server/.env` | `COPILOT_TIMEOUT_SECONDS` | Copilot 호출 타임아웃 (기본 20초). 초과하면 규칙 기반 문장으로 폴백 |
+| `server/.env` | `AGENT_MODE` | `copilot`(기본) 또는 `rules`. `copilot` 이면 Planner가 행동 분해와 이유 문장을 Copilot SDK로 생성 |
+| `server/.env` | `COPILOT_TIMEOUT_SECONDS` | Copilot 호출 타임아웃 (기본 60초). 초과하면 규칙 기반 결과로 폴백 |
 
 실제 `.env` 파일은 **커밋하지 않습니다.**
 
@@ -78,6 +81,14 @@ npm run dev
 | `GET` | `/api/sessions/:sessionId` | 세션 현황 + 현재 행동 카드 + 에이전트 기록 |
 | `GET` | `/api/sessions/:sessionId/events` | 에이전트 진행 상황 SSE 스트림 (`EventSource`) |
 | `POST` | `/api/sessions/:sessionId/decisions` | 반응 전달 → 다음 카드. body: `{ decision: "done" \| "later" \| "skip" }` |
+| `GET` | `/api/sessions/carryover/pending` | 지난 세션에서 미룬 작업 목록 |
+
+### "다음에"의 동작
+
+`later`를 누르면 그 작업은 **오늘 목록에서 통째로 빠지고** 다음 세션으로 이월됩니다.
+같은 세션 안에서 다시 돌아오지 않으므로 카드가 루프를 돌지 않고,
+다음에 할 일 고르기 화면을 열면 자동으로 목록에 담겨 있습니다.
+(해커톤 단계라 이월 기록은 서버 메모리에 보관되며 서버를 재시작하면 사라집니다.)
 
 ```bash
 curl http://localhost:8000/api/health

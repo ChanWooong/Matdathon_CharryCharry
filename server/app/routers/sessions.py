@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..agents.orchestrator import apply_decision, build_progress, run_pipeline, to_card
+from ..services.carryover_store import consume, list_carryover
 from ..services.session_store import create_session, get_session
 
 router = APIRouter(prefix='/sessions', tags=['sessions'])
@@ -33,6 +34,9 @@ async def post_session(request: Request) -> JSONResponse:
 
     session = create_session(dump.strip(), mode)
 
+    # 이번에 담은 일은 '다음에' 목록에서 뺀다.
+    consume([line.strip() for line in dump.splitlines() if line.strip()])
+
     return JSONResponse(
         status_code=201,
         content={
@@ -44,6 +48,12 @@ async def post_session(request: Request) -> JSONResponse:
             },
         },
     )
+
+
+@router.get('/carryover/pending')
+async def get_carryover() -> JSONResponse:
+    """'다음에'로 넘겨둔 작업 목록. 할 일을 담는 화면에서 미리 얹어준다."""
+    return JSONResponse(content={'success': True, 'data': {'tasks': list_carryover()}})
 
 
 @router.get('/{session_id}')
@@ -144,6 +154,7 @@ async def post_decision(session_id: str, request: Request) -> JSONResponse:
                 'message': result.get('message'),
                 'status': session['status'],
                 'progress': build_progress(session),
+                'carryover': list_carryover(),
                 'trace': session['trace'][-6:],
             },
         }

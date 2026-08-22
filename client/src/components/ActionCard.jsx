@@ -31,6 +31,8 @@ export default function ActionCard({ card, progress, onDecision, busy }) {
         </button>
       </div>
 
+      <p className="hint">"다음에"를 누르면 오늘 목록에서 빼고 다음번에 미리 담아둡니다.</p>
+
       <p className="ai-notice">AI가 고른 제안입니다. 결정은 본인이 합니다.</p>
     </section>
   );

@@ -1,22 +1,16 @@
 """도구로 사실을 조회한 뒤 다음 행동 1개를 고르는 Picker 에이전트.
 
-선정 자체는 규칙 기반 점수로 결정하고(데모에서 항상 같은 결과를 보장),
-AGENT_MODE=copilot 일 때는 '왜 이걸 골랐는지' 문장만 Copilot SDK 에이전트가 다듬는다.
+선정은 규칙 기반 점수로 결정한다. '왜 골랐는지' 문장은 Planner가 시퀀스를 만들 때
+행동마다 미리 받아두므로(`plannedReason`), 카드를 넘길 때마다 LLM을 다시 부르지 않는다.
+덕분에 '했음/다음에/하기싫음' 이후 다음 카드는 즉시 뜬다.
 """
 
 from datetime import datetime
 from typing import Any
 
-from ..copilot import ask_copilot
-from ..services.agent_tools import get_task_history, get_time_context, time_context_tool
+from ..services.agent_tools import get_task_history, get_time_context
 
 ENERGY_RANK = {'low': 1, 'medium': 2, 'high': 3}
-
-PICKER_INSTRUCTIONS = (
-    '너는 할 일을 못 고르는 사람에게 다음 행동 하나를 설명해주는 코치다. '
-    '이미 정해진 행동에 대해, 지금 그것을 해야 하는 이유를 한국어 한 문장으로만 말한다. '
-    '30자 내외로 짧게, 설득하듯 담백하게 쓴다. 인사말이나 목록은 쓰지 않는다.'
-)
 
 
 def _eligible_actions(session: dict[str, Any]) -> list[dict[str, Any]]:
@@ -105,21 +99,8 @@ async def run_picker(session: dict[str, Any], now: datetime | None = None) -> di
         else f"{time_context['timeOfDay']}에 {best_action['minutes']}분이면 감당할 수 있습니다"
     )
 
-    reason = await ask_copilot(
-        name='Picker',
-        instructions=PICKER_INSTRUCTIONS,
-        prompt=(
-            f"지금 {time_context['timeOfDay']} {time_context['hour']}시이고 "
-            f"오늘 남은 시간은 {time_context['remainingMinutesToday']}분이야.\n"
-            f"고른 행동: \"{best_action['title']}\" "
-            f"(작업: {best_action['taskTitle']}, {best_action['minutes']}분, "
-            f"에너지 {best_action['energy']})\n"
-            f'규칙 기반 판단 근거: {fallback_reason}\n'
-            '이 행동을 지금 해야 하는 이유를 한 문장으로 말해줘.'
-        ),
-        tools=[time_context_tool],
-        fallback=fallback_reason,
-    )
+    # Planner가 미리 써둔 문장을 그대로 쓴다. 없으면 규칙 기반 근거로 대체한다.
+    reason = best_action.get('plannedReason') or fallback_reason
 
     return {
         'action': best_action,
