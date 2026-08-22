@@ -1,9 +1,11 @@
-"""덤프 → Capture → (Planner ∥ Estimator) → Critic 루프 → Picker → 행동 카드.
+"""덤프 → Capture → Planner fan-out/fan-in → Estimator → Critic → Picker → 행동 카드.
 
-병렬 fan-out/fan-in · Critic 루프 · 도구 호출 · 동적 핸드오프 4가지 패턴을 쓴다.
+독립 Planner 병렬 실행 · Critic 루프 · 도구 조회 · 동적 Coach 핸드오프를 사용한다.
 """
 
 import asyncio
+import logging
+import time
 from typing import Any, Callable
 
 from ..copilot import copilot_enabled
@@ -12,10 +14,10 @@ from ..services.carryover_store import defer_task
 from ..services.session_store import now_iso
 from .capture_agent import run_capture
 from .coach_agent import run_coach
-from .critic_agent import MAX_ACTION_MINUTES, run_critic
-from .estimator_agent import run_estimator
+from .critic_agent import MAX_ACTION_MINUTES
 from .picker_agent import run_picker
 from .planner_agent import run_planner
+from .validation_workflow import run_validation_workflow
 
 # Critic이 재계획을 요구할 수 있는 최대 횟수.
 MAX_CRITIC_ROUNDS = 2
@@ -24,6 +26,7 @@ MAX_CRITIC_ROUNDS = 2
 STEP_DELAY_SECONDS = 0.35
 
 Emit = Callable[[dict[str, Any]], None]
+logger = logging.getLogger(__name__)
 
 
 def _merge_estimates(
@@ -83,6 +86,7 @@ def to_card(session: dict[str, Any]) -> dict[str, Any] | None:
         'energy': action['energy'],
         'reason': action.get('reason'),
         'demotedFrom': action.get('demotedFrom'),
+        'source': action.get('generationSource', session.get('generationSource', 'rules')),
     }
 
 
@@ -108,6 +112,7 @@ def build_progress(session: dict[str, Any]) -> dict[str, int]:
 
 
 async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
+    started_at = time.perf_counter()
     trace = _make_emitter(session, emit)
     session['status'] = 'running'
 
@@ -139,38 +144,42 @@ async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
         trace(
             {
                 'type': 'agent',
-                'agent': 'Planner ∥ Estimator',
+                'agent': 'Planner fan-out → Estimator',
                 'state': 'running',
                 'message': (
-                    ('Copilot이 행동으로 분해하는 중... (최대 1분)' if copilot_enabled() else '병렬 분해·추정 중...')
+                    ('독립 Planner들이 병렬 분해하는 중... (최대 1분)' if copilot_enabled() else '규칙 기반 분해·추정 중...')
                     if round_index == 0
-                    else f'재계획 {round_index}회차 병렬 실행 중...'
+                    else f'재계획 {round_index}회차 실행 중...'
                 ),
             }
         )
 
-        # Planner(LLM)가 끝나야 추정할 행동이 생기므로 분해를 먼저 하고,
-        # 추정은 fan-out으로 붙인다.
+        # 독립 작업 묶음은 Planner 내부에서 fan-out/fan-in하고, 결과를 추정 단계로 넘긴다.
         plan_result = await run_planner(
             session['tasks'],
             round_index,
             rejected_task_ids,
             previous_actions=plan_result['actions'] if plan_result else None,
         )
+        session['generationSource'] = (
+            'copilot'
+            if plan_result['source'] == 'Copilot'
+            else 'mixed'
+            if plan_result['source'] == 'Copilot + 규칙 기반'
+            else 'rules'
+        )
 
         async def delayed(value: Any) -> Any:
             await asyncio.sleep(STEP_DELAY_SECONDS)
             return value
 
-        plan_result, estimate_result = await asyncio.gather(
-            delayed(plan_result),
-            delayed(run_estimator(plan_result['actions'])),
-        )
+        validation_result = await run_validation_workflow(plan_result['actions'])
+        estimate_result = await delayed(validation_result['estimate'])
 
         trace(
             {
                 'type': 'agent',
-                'agent': 'Planner ∥ Estimator',
+                'agent': 'Planner fan-in → Estimator',
                 'state': 'done',
                 'message': f"{plan_result['summary']} · {estimate_result['summary']}",
                 'detail': [a['title'] for a in plan_result['actions']],
@@ -178,7 +187,7 @@ async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
         )
 
         trace({'type': 'agent', 'agent': 'Critic', 'state': 'running', 'message': '행동 검증 중...'})
-        critic = run_critic(plan_result['actions'], estimate_result['estimates'])
+        critic = validation_result['critic']
         await asyncio.sleep(STEP_DELAY_SECONDS)
 
         merged = _merge_estimates(
@@ -247,6 +256,15 @@ async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
 
     await pick_next(session, trace)
     session['status'] = 'ready'
+    logger.info(
+        'pipeline_completed session_id=%s mode=%s source=%s tasks=%d actions=%d duration_ms=%d',
+        session['id'],
+        session['mode'],
+        session.get('generationSource', 'rules'),
+        len(session['tasks']),
+        len(session['actions']),
+        round((time.perf_counter() - started_at) * 1000),
+    )
     return session
 
 
@@ -308,6 +326,12 @@ async def apply_decision(session: dict[str, Any], decision: str) -> dict[str, An
         return {'card': None, 'giveUp': False}
 
     record_decision(session, action['id'], decision)
+    logger.info(
+        'decision_recorded session_id=%s action_id=%s decision=%s',
+        session['id'],
+        action['id'],
+        decision,
+    )
 
     if decision == 'done':
         action['status'] = 'done'

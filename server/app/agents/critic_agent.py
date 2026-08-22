@@ -7,7 +7,7 @@ from typing import Any
 # `하기$` 전체를 잡으면 "재생 버튼 누르기 하기"처럼 정상적인 행동까지 걸리므로
 # 실제로 머릿속에서만 일어나는 동사만 나열한다.
 ABSTRACT_PATTERN = re.compile(
-    r'(끝내기|완료하기|처리하기|진행하기|준비하기|알아보기|생각하기|고민하기|'
+    r'(끝내기|완료하기|처리하기|진행하기|작성하기|준비하기|알아보기|생각하기|고민하기|'
     r'검토하기|정리하기|신경쓰기|챙기기)$'
 )
 
@@ -28,8 +28,8 @@ def run_critic(actions: list[dict[str, Any]], estimates: list[dict[str, Any]]) -
     for action in actions:
         minutes = minutes_by_action.get(action['id'], 0)
 
-        # 시간 상한은 표현과 무관하게 항상 본다.
-        # 예전에는 구체적인 어미면 먼저 통과시켜서 "답장 3줄 쓰기 25분"이 그대로 나갔다.
+        # 시간 상한은 표현과 무관하게 항상 먼저 본다.
+        # 구체적인 어미를 먼저 통과시키면 "답장 3줄 쓰기 25분"이 그대로 나간다.
         if minutes > MAX_ACTION_MINUTES:
             rejections.append(
                 {
@@ -41,7 +41,7 @@ def run_critic(actions: list[dict[str, Any]], estimates: list[dict[str, Any]]) -
             )
             continue
 
-        # 구체적인 동작 어미로 끝나면 통과. 추상 패턴보다 먼저 본다.
+        # 시간 계약을 통과한 뒤 물리적으로 바로 시작할 수 있는지 확인한다.
         if CONCRETE_PATTERN.search(action['title']):
             continue
 

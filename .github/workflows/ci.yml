@@ -1,35 +1,40 @@
-name: CI
+name: Validate application
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
-  pull_request:
+
+permissions:
+  contents: read
 
 jobs:
-  server:
+  test-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: 의존성 설치
-        working-directory: server
-        run: pip install -r requirements-dev.txt
-      - name: 테스트
-        working-directory: server
-        run: pytest -q
+          cache: pip
+          cache-dependency-path: server/requirements.txt
 
-  client:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - name: 의존성 설치
-        working-directory: client
-        run: npm ci
-      - name: 빌드
-        working-directory: client
+      - name: Install JavaScript dependencies
+        run: npm ci && npm --prefix client ci
+
+      - name: Install Python dependencies
+        run: python -m venv server/.venv && server/.venv/bin/pip install -r server/requirements.txt
+
+      - name: Run backend contract tests
+        run: npm test
+
+      - name: Build frontend
         run: npm run build

@@ -39,10 +39,14 @@
 graph TD
  U[사용자 덤프] --> C[Capture Agent]
  C --> O{Orchestrator}
- O -->|병렬 fan-out| P1[Planner Agent]
- O -->|병렬 fan-out| E[Estimator Agent]
- P1 --> R[Critic Agent]
- E --> R
+ O -->|작업 묶음 fan-out| P1[Planner Agent 1]
+ O -->|작업 묶음 fan-out| P2[Planner Agent 2]
+ O -->|작업 묶음 fan-out| P3[Planner Agent 3]
+ P1 --> FI[결정적 fan-in]
+ P2 --> FI
+ P3 --> FI
+ FI --> E[Estimator]
+ E --> R[Critic Agent]
  R -->|반려 시 재계획| P1
  R -->|승인| PK[Picker Agent]
  PK -->|도구 호출| T1[(현재 시각/남은 시간)]
@@ -58,14 +62,14 @@ graph TD
 |----------|------|
 | **Capture** | 자연어 덤프를 구조화 (작업·마감·예상시간·에너지 요구량 추출) |
 | **Planner** | 큰 일을 물리적 행동 단위로 분해 (보고서 → 개요 3줄 쓰기) |
-| **Estimator** | 소요시간·에너지 추정 (Planner와 병렬 실행) |
+| **Estimator** | Planner fan-in 결과의 소요시간·에너지 추정 |
 | **Critic** | Planner 결과 검증. 추상적 행동 반려, 최대 2회 재계획 요구 |
 | **Picker** | 도구 호출로 시각·이력 조회 후 딱 1개 선정 + 선정 이유 명시 |
 | **Coach** | "하기싫음" 시 30초 최소 행동으로 강등. 3회 거부 시 오늘 포기 제안 |
 
 ### 오케스트레이션 패턴 4가지 (Agent Framework 어필)
 
-1. **병렬 Fan-out/Fan-in** — Planner ∥ Estimator 동시 실행으로 지연 감소
+1. **병렬 Fan-out/Fan-in** — 독립 작업 묶음을 최대 3개 Copilot Planner로 동시에 분해하고, Agent Framework WorkflowBuilder가 추정·계약 검사를 병렬 실행 후 Critic으로 통합
 2. **Critic 루프** — 자기 검증·재계획 (환각 완화 사례로도 어필)
 3. **도구 호출** — `get_time_context()`, `get_task_history()`, `record_decision()` — 모델이 추측하지 않고 사실을 조회
 4. **동적 핸드오프** — 사용자 반응에 따라 Orchestrator가 Coach로 라우팅
@@ -80,7 +84,7 @@ graph TD
 2. **처리 중** — 에이전트 작업 과정 실시간 스트리밍:
    ```
    ✅ Capture — 6개 작업 인식
-   ⏳ Planner ∥ Estimator — 병렬 분해 중...
+   ⏳ Planner 3개 — 독립 작업 묶음 병렬 분해 중...
    🔁 Critic — "보고서 작성" 반려, 재분해 요청
    ✅ Picker — get_time_context() 호출...
    ```
@@ -95,10 +99,11 @@ graph TD
 | 프론트 | React + Vite 단일 페이지, 순수 CSS 카드 보드 UI |
 | 백엔드 | Python 3.12 + FastAPI — **GitHub Copilot SDK**(문장 생성) + **Microsoft Agent Framework**(에이전트 기반 처리) |
 | 개발 서버 | Vite `5173`, Uvicorn `8000` |
-| 배포 후보 | Azure Static Web Apps + Azure App Service |
+| 배포 | .NET Aspire + azd + Azure Container Apps |
 | 저장 | 해커톤 데모 단계에서는 서버 메모리 저장소 사용 |
+| 관측 | Container Apps Log Analytics 구조화 로그 |
 
-> 배포 환경은 Azure 서비스만 사용하며, 현재 저장 데이터는 서버 재시작 시 초기화된다.
+> Azure Container Apps에 실제 배포되어 있으며, 현재 저장 데이터는 서버 재시작 시 초기화된다.
 
 ## 6. 평가 기준 대응
 
@@ -106,7 +111,7 @@ graph TD
 |--------------------|------|
 | Copilot SDK + Agent Framework (25%) | 에이전트 6개 · 오케스트레이션 패턴 4종 · 도구 호출 · 스트리밍 · 공유 컨텍스트 |
 | 생산성 효과 (18%) | 결정 피로·착수 장벽이라는 보편적 문제. "오늘 뭐 하지" 소요 시간 제거 |
-| Azure 통합 (18%) | Static Web Apps + App Service 배포 후보. Azure 외 서비스는 사용하지 않음 |
+| Azure 통합 (18%) | Aspire·azd 기반 Azure Container Apps 실배포, secret·health check·Log Analytics |
 | 완성도 (16%) | 덤프→행동→완료 루프가 끝까지 동작. 반응형 웹 |
 | UX (12%) | 버튼 3개 초저마찰 UI, 에이전트 진행 상태 스트리밍, 즉시 다음 카드 |
 | 책임 있는 AI (6%) | 선정 이유 투명 표시, Critic의 환각 완화, AI 생성 표시, 사용자가 항상 거부권 보유 |
@@ -119,13 +124,13 @@ graph TD
 | 0:00–0:45 | 스캐폴딩 + Copilot SDK 모델 연결 확인 |
 | 0:45–2:45 | 에이전트 6개 + 오케스트레이션 4패턴 + 스트리밍 API |
 | 2:45–3:45 | UI 3개 상태 + 버튼 루프 |
-| 3:45–4:30 | Azure Static Web Apps + App Service 배포 |
+| 3:45–4:30 | Aspire + azd로 Azure Container Apps 배포 |
 | 4:30–5:00 | 데모 리허설 + 엣지 케이스 + 버퍼 |
 
 ## 8. 데모 스크립트 (90초)
 
 1. 카드에서 "보고서 쓰기 · 메일 답장 · 장보기 · 운동" 골라 담기
-2. 에이전트들이 병렬 분해·Critic 반려·도구 호출하는 과정 스트리밍으로 보여주기
+2. 독립 Planner들의 병렬 분해·Critic 반려·도구 조회 과정을 스트리밍으로 보여주기
 3. **과속 모드**: `개요 3줄 쓰기` → 했음 → 즉시 `본론 초안`
 4. **최소 모드** 전환 → 하기싫음 → Coach가 `제목만 적기`로 강등
 5. 완료·미루기·거절에 따른 다음 행동 전환과 오늘 진행률 확인

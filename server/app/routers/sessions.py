@@ -1,5 +1,8 @@
 import asyncio
 import json
+import re
+import time
+from collections import deque
 from typing import Any, AsyncIterator
 
 from fastapi import APIRouter, Request
@@ -7,16 +10,21 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..agents.orchestrator import apply_decision, build_progress, run_pipeline, to_card
 from ..services.carryover_store import consume, list_carryover
-from ..services.session_store import create_session, get_session
+from ..services.session_store import create_session, get_session, now_iso
 
 router = APIRouter(prefix='/sessions', tags=['sessions'])
 
 MODES = ['sprint', 'minimal']
 DECISIONS = ['done', 'later', 'skip']
-
-# 프롬프트로 그대로 들어가는 값이라 상한을 둔다. 데모용 덤프는 훨씬 짧다.
-MAX_DUMP_CHARS = 2000
-MAX_DUMP_LINES = 30
+MAX_DUMP_LENGTH = 2000
+MAX_TASKS = 30
+MAX_TASK_LENGTH = 200
+SESSION_RATE_LIMIT = 30
+SESSION_RATE_WINDOW_SECONDS = 60
+_TASK_SPLIT_PATTERN = re.compile(r'[\n,·、]|\s{2,}')
+_pipeline_tasks: dict[str, asyncio.Task[None]] = {}
+_TERMINAL_STATUSES = {'ready', 'completed', 'empty', 'failed', 'cancelled'}
+_session_requests: dict[str, deque[float]] = {}
 
 
 def _error(status: int, message: str) -> JSONResponse:
@@ -26,6 +34,13 @@ def _error(status: int, message: str) -> JSONResponse:
 @router.post('')
 @router.post('/')
 async def post_session(request: Request) -> JSONResponse:
+    if _rate_limit_exceeded(request):
+        return JSONResponse(
+            status_code=429,
+            content={'success': False, 'message': '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.'},
+            headers={'Retry-After': str(SESSION_RATE_WINDOW_SECONDS)},
+        )
+
     body = await _read_json(request)
     dump = body.get('dump')
     mode = body.get('mode', 'sprint')
@@ -33,19 +48,23 @@ async def post_session(request: Request) -> JSONResponse:
     if not isinstance(dump, str) or not dump.strip():
         return _error(400, '덤프 내용을 입력해주세요.')
 
-    if len(dump) > MAX_DUMP_CHARS:
-        return _error(400, f'덤프는 {MAX_DUMP_CHARS}자 이내로 입력해주세요.')
+    normalized_dump = dump.strip()
+    if len(normalized_dump) > MAX_DUMP_LENGTH:
+        return _error(400, f'덤프 내용은 {MAX_DUMP_LENGTH}자 이하로 입력해주세요.')
 
-    if len([line for line in dump.splitlines() if line.strip()]) > MAX_DUMP_LINES:
-        return _error(400, f'한 번에 담을 수 있는 할 일은 {MAX_DUMP_LINES}개까지입니다.')
+    task_items = [item.strip() for item in _TASK_SPLIT_PATTERN.split(normalized_dump) if item.strip()]
+    if len(task_items) > MAX_TASKS:
+        return _error(400, f'할 일은 한 번에 {MAX_TASKS}개까지 입력할 수 있습니다.')
+    if any(len(item) > MAX_TASK_LENGTH for item in task_items):
+        return _error(400, f'각 할 일은 {MAX_TASK_LENGTH}자 이하로 입력해주세요.')
 
     if mode not in MODES:
         return _error(400, f"mode는 {' 또는 '.join(MODES)} 여야 합니다.")
 
-    session = create_session(dump.strip(), mode)
+    session = create_session(normalized_dump, mode)
 
     # 이번에 담은 일은 '다음에' 목록에서 뺀다.
-    consume([line.strip() for line in dump.splitlines() if line.strip()])
+    consume([line.strip() for line in normalized_dump.splitlines() if line.strip()])
 
     return JSONResponse(
         status_code=201,
@@ -94,41 +113,28 @@ async def stream_session_events(session_id: str) -> Any:
     if session is None:
         return _error(404, '세션을 찾을 수 없습니다.')
 
+    _ensure_pipeline(session)
+
     async def event_stream() -> AsyncIterator[str]:
-        # 새로고침 등으로 다시 붙었을 때는 이미 쌓인 기록만 재생한다.
-        if session['status'] != 'pending':
-            for entry in session['trace']:
-                yield _sse(entry)
-            yield _sse({'type': 'end'})
-            return
+        trace_index = 0
+        idle_ticks = 0
 
-        # 파이프라인은 동기 콜백으로 이벤트를 밀어내므로 큐로 스트림에 이어붙인다.
-        queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+        while True:
+            while trace_index < len(session['trace']):
+                yield _sse(session['trace'][trace_index])
+                trace_index += 1
+                idle_ticks = 0
 
-        def emit(event: dict[str, Any]) -> None:
-            queue.put_nowait(event)
+            if session['status'] in _TERMINAL_STATUSES:
+                break
 
-        async def run() -> None:
-            try:
-                await run_pipeline(session, emit)
-            except Exception as exc:  # 데모 중 죽지 않도록 오류도 스트림으로 알린다.
-                session['status'] = 'failed'
-                queue.put_nowait({'type': 'error', 'message': str(exc)})
-            finally:
-                queue.put_nowait(None)
+            await asyncio.sleep(0.2)
+            idle_ticks += 1
+            if idle_ticks >= 50:
+                yield ': keepalive\n\n'
+                idle_ticks = 0
 
-        task = asyncio.create_task(run())
-
-        try:
-            while True:
-                event = await queue.get()
-                if event is None:
-                    break
-                yield _sse(event)
-            yield _sse({'type': 'end'})
-        finally:
-            if not task.done():
-                task.cancel()
+        yield _sse({'type': 'end'})
 
     return StreamingResponse(
         event_stream(),
@@ -139,6 +145,52 @@ async def stream_session_events(session_id: str) -> Any:
             'X-Accel-Buffering': 'no',
         },
     )
+
+
+def _ensure_pipeline(session: dict[str, Any]) -> None:
+    """SSE 연결 수명과 무관하게 세션당 파이프라인을 한 번만 실행한다."""
+    session_id = session['id']
+    current = _pipeline_tasks.get(session_id)
+    if session['status'] != 'pending' or (current is not None and not current.done()):
+        return
+
+    async def run() -> None:
+        try:
+            await run_pipeline(session, lambda _event: None)
+        except asyncio.CancelledError:
+            session['status'] = 'cancelled'
+            session['trace'].append(
+                {'type': 'error', 'message': '분석이 취소되었습니다.', 'at': now_iso()}
+            )
+            raise
+        except Exception:
+            session['status'] = 'failed'
+            session['trace'].append(
+                {
+                    'type': 'error',
+                    'message': '분석 중 오류가 발생했습니다. 다시 시도해주세요.',
+                    'at': now_iso(),
+                }
+            )
+        finally:
+            _pipeline_tasks.pop(session_id, None)
+
+    _pipeline_tasks[session_id] = asyncio.create_task(run())
+
+
+def _rate_limit_exceeded(request: Request) -> bool:
+    client_ip = request.client.host if request.client else 'unknown'
+    now = time.monotonic()
+    bucket = _session_requests.setdefault(client_ip, deque())
+
+    while bucket and now - bucket[0] >= SESSION_RATE_WINDOW_SECONDS:
+        bucket.popleft()
+
+    if len(bucket) >= SESSION_RATE_LIMIT:
+        return True
+
+    bucket.append(now)
+    return False
 
 
 @router.post('/{session_id}/decisions')

@@ -7,6 +7,7 @@
 import logging
 import os
 from pathlib import Path
+from uuid import uuid4
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
@@ -19,16 +20,11 @@ from .routers import health, sessions
 load_dotenv()
 
 logger = logging.getLogger(__name__)
-
 app = FastAPI(title='지금 이거만 (Next Action 에이전트)')
 
-# 배포본은 프론트와 API가 같은 오리진이라 CORS 자체가 필요 없다.
-# 로컬 개발(Vite 5173)만 열어주고, 필요하면 CORS_ORIGIN 으로 덮어쓴다.
-_DEFAULT_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173']
+# 로컬은 Vite proxy, 배포는 동일 오리진이므로 기본적으로 교차 오리진을 허용하지 않는다.
 cors_origin = os.getenv('CORS_ORIGIN')
-allow_origins = (
-    [o.strip() for o in cors_origin.split(',') if o.strip()] if cors_origin else _DEFAULT_ORIGINS
-)
+allow_origins = [o.strip() for o in cors_origin.split(',') if o.strip()] if cors_origin else []
 
 app.add_middleware(
     CORSMiddleware,
@@ -36,6 +32,19 @@ app.add_middleware(
     allow_methods=['GET', 'POST'],
     allow_headers=['Content-Type'],
 )
+
+
+@app.middleware('http')
+async def add_security_headers(request: Request, call_next):
+    request_id = str(uuid4())
+    response = await call_next(request)
+    response.headers['X-Request-ID'] = request_id
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Referrer-Policy'] = 'same-origin'
+    response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
+    return response
+
 
 app.include_router(health.router, prefix='/api')
 app.include_router(sessions.router, prefix='/api')
@@ -53,12 +62,11 @@ async def not_found_handler(request: Request, _exc: Exception) -> JSONResponse:
 
 
 @app.exception_handler(Exception)
-async def unhandled_error_handler(_request: Request, exc: Exception) -> JSONResponse:
-    # 예외 문자열을 그대로 돌려주면 내부 구조가 새어나간다. 서버 로그에만 남긴다.
-    logger.exception('처리되지 않은 오류', exc_info=exc)
+async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception('처리되지 않은 서버 오류 path=%s', request.url.path)
     return JSONResponse(
         status_code=500,
-        content={'success': False, 'message': '요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.'},
+        content={'success': False, 'message': '일시적인 서버 오류가 발생했습니다.'},
     )
 
 

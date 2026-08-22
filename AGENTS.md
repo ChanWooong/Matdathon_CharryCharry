@@ -318,7 +318,9 @@ aspire run           # 또는 dotnet run --project aspire/AppHost
 ```bash
 # .azure/<env>/config.json 의 infra.parameters.github_token 에 저장됩니다.
 # .azure/ 는 gitignore 되어 있으므로 토큰이 커밋되지 않습니다.
-azd env set AZURE_GITHUB_TOKEN "$(gh auth token)"
+# github-token 은 Aspire secret parameter 다. azd 가 처음 배포 때 값을 물어보고
+# .azure/<env>/config.json 의 infra.parameters.github_token 에 저장한다.
+# (비대화식으로 넣으려면 이 파일에 직접 기록한다. 저장소에는 커밋되지 않는다.)
 ```
 
 - 배포는 **제출 필수 조건**입니다. 데모 당일에 몰아서 하지 말고 스캐폴드 단계에서 한 번 올려두세요.

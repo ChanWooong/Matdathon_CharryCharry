@@ -1,6 +1,0 @@
-# 테스트 전용 의존성. 배포 이미지에는 들어가지 않는다.
--r requirements.txt
-
-pytest==8.4.2
-pytest-asyncio==1.2.0
-httpx==0.28.1

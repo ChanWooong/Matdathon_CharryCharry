@@ -25,10 +25,10 @@ export default function TodaySummary({ progress }) {
       <div
         className="summary-bar"
         role="progressbar"
+        aria-label="오늘 할 일 진행률"
+        aria-valuemin="0"
+        aria-valuemax="100"
         aria-valuenow={ratio}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label={`오늘 할 일 ${ratio}% 진행`}
       >
         <div className="summary-fill" style={{ width: `${ratio}%` }} />
       </div>

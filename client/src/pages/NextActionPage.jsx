@@ -37,7 +37,11 @@ export default function NextActionPage() {
       setPhase('picking');
       return;
     }
-    setEvents((prev) => [...prev, event]);
+    setEvents((prev) => (
+      event.at && prev.some((entry) => entry.at === event.at)
+        ? prev
+        : [...prev, event]
+    ));
   }, []);
 
   async function handleSubmit({ dump, mode }) {
@@ -59,6 +63,7 @@ export default function NextActionPage() {
           setError(err.message);
           setPhase('picking');
         },
+        onOpen: () => setError(null),
       });
     } catch (err) {
       setError(err.message);
