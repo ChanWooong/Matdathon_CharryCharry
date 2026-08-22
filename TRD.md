@@ -27,7 +27,7 @@
 | 실시간 통신 | Server-Sent Events(SSE) |
 | 상태 저장 | 프로세스 메모리 |
 | 패키지 관리 | npm, pip + venv |
-| 배포 대상 | Azure Static Web Apps, Azure App Service |
+| 배포 | .NET Aspire 13.5.2, azd, Azure Container Apps |
 
 ```mermaid
 flowchart LR
@@ -243,7 +243,7 @@ createdAt
 현재 세션과 이월 작업은 서버 프로세스 메모리에 저장됩니다.
 
 - 서버 재시작 시 모든 데이터가 초기화됩니다.
-- 여러 App Service 인스턴스 사이에 상태가 공유되지 않습니다.
+- 여러 Container Apps replica 사이에 상태가 공유되지 않습니다.
 - 개인정보 또는 원문을 외부 데이터베이스에 저장하지 않습니다.
 
 ## 10. 프론트엔드 상태
@@ -276,17 +276,18 @@ API 호출은 `client/src/api/`에서 관리하며 컴포넌트는 직접 `fetch
 - 행동 선택 이유를 카드에 표시합니다.
 - AI 제안이며 최종 결정은 사용자에게 있다는 문구를 표시합니다.
 - 사용자는 AI 결과를 완료, 미룸, 거절할 수 있습니다.
+- 카드에 `Copilot 생성` 또는 `규칙 기반` 출처를 표시합니다.
+- 입력은 2,000자, 한 요청당 작업은 30개로 제한합니다.
+- 처리되지 않은 500 오류는 내부 예외를 노출하지 않고 서버 로그에만 기록합니다.
 - 토큰과 자격 증명을 소스 코드에 저장하지 않습니다.
 - LLM 실패 시 핵심 기능을 유지하는 규칙 기반 폴백이 있습니다.
 
 ### 배포 전 필수 보완
 
-- `dump` 길이와 작업 개수 제한
 - 요청 속도 제한
 - 운영 환경 CORS 허용 목록 필수화
 - 사용자 입력의 프롬프트 인젝션 패턴 검사
 - 모델 출력의 제목 길이와 필드별 서버 검증
-- 500 응답에서 내부 예외 메시지 제거
 - 요청 ID 및 구조화 로그
 
 ## 13. 로컬 실행
@@ -315,25 +316,35 @@ Copilot 인증이 없는 환경에서 즉시 기능을 확인하려면 다음처
 AGENT_MODE=rules npm run dev
 ```
 
-## 14. Azure 배포 요구사항
+## 14. Azure 배포
 
-현재 저장소에는 Azure 인프라 코드와 배포 워크플로가 포함되어 있지 않습니다.
-목표 배포 구조는 다음과 같습니다.
+라이브 서비스:
+<https://api.yellowisland-2590cef7.koreacentral.azurecontainerapps.io/>
 
-| 구성요소 | Azure 서비스 |
+.NET Aspire AppHost가 리소스 그래프를 정의하고 `azd`가 Azure Container Apps로
+프로비저닝·배포합니다. Vite 빌드 결과를 FastAPI 컨테이너의 `./static`에 포함해
+API와 React 앱을 동일 오리진에서 제공합니다.
+
+| 항목 | 현재 구현 |
 | --- | --- |
-| React 정적 파일 | Azure Static Web Apps |
-| FastAPI | Azure App Service, Linux, Python 3.12 |
-| 환경 변수 | App Service Application Settings |
-| 로그·지표 | Application Insights |
-| 영구 상태가 필요할 경우 | Azure Cosmos DB 또는 Azure Database for PostgreSQL |
+| 배포 오케스트레이션 | .NET Aspire 13.5.2 AppHost |
+| 배포 도구 | Azure Developer CLI (`azd`) |
+| 실행 환경 | Azure Container Apps |
+| 리소스 그룹 / 리전 | `rg-charrycharry` / Korea Central |
+| 상태 점검 | `/api/health` HTTP health check |
+| 로그 | Container Apps Log Analytics |
+| Copilot 인증 | Aspire secret parameter → Container Apps secret |
 
-배포 시 다음 설정이 필요합니다.
+```bash
+azd auth login
+az login
+azd env set AZURE_GITHUB_TOKEN "$(gh auth token)"
+azd up
+```
 
-- 클라이언트 `VITE_API_BASE_URL`: App Service URL
-- 서버 `CORS_ORIGIN`: Static Web Apps URL
-- 서버 시작 명령: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- 실제 비밀 값은 저장소가 아니라 Azure Application Settings에서 관리
+`azure.yaml`은 Aspire AppHost를 Container Apps 서비스로 게시합니다. AppHost는
+`PublishWithContainerFiles`로 프론트엔드를 백엔드 컨테이너에 포함하고,
+`GITHUB_TOKEN`을 평문 소스가 아닌 Container Apps secret으로 전달합니다.
 
 ## 15. 알려진 제한사항
 
@@ -341,9 +352,8 @@ AGENT_MODE=rules npm run dev
 2. Copilot 호출은 환경에 따라 30~50초가 걸릴 수 있습니다.
 3. SSE 연결이 종료되면 현재 구현은 실행 중인 파이프라인 task도 취소합니다.
 4. 자동화 테스트가 아직 없습니다.
-5. 입력 길이 제한과 요청 속도 제한이 없습니다.
-6. Azure 인프라 코드와 라이브 배포 URL이 아직 없습니다.
-7. Planner와 Estimator는 데이터 의존성 때문에 실제로 동시에 시작되지 않습니다.
+5. 요청 속도 제한이 아직 없습니다.
+6. Planner와 Estimator는 데이터 의존성 때문에 실제로 동시에 시작되지 않습니다.
 
 ## 16. 완료 기준
 
@@ -354,5 +364,4 @@ AGENT_MODE=rules npm run dev
 - 세 결정 버튼이 올바르게 다음 상태로 전환됩니다.
 - 3회 연속 거부 시 종료 제안을 표시합니다.
 - 프론트엔드 프로덕션 빌드가 성공합니다.
-- Azure 배포 후 프론트엔드와 API가 HTTPS로 통신합니다.
-
+- Azure Container Apps에서 프론트엔드와 API가 동일 HTTPS 오리진으로 통신합니다.

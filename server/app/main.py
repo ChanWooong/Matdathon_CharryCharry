@@ -4,6 +4,7 @@
 배포: Aspire 가 빌드한 프론트엔드를 ./static 에 넣어주고 같은 컨테이너에서 함께 서빙한다.
 """
 
+import logging
 import os
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from .routers import health, sessions
 
 load_dotenv()
 
+logger = logging.getLogger(__name__)
 app = FastAPI(title='지금 이거만 (Next Action 에이전트)')
 
 # 값이 없으면 개발 편의를 위해 모든 오리진을 허용한다. 배포 시에는 반드시 설정할 것.
@@ -47,9 +49,10 @@ async def not_found_handler(request: Request, _exc: Exception) -> JSONResponse:
 
 @app.exception_handler(Exception)
 async def unhandled_error_handler(_request: Request, exc: Exception) -> JSONResponse:
+    logger.exception('처리되지 않은 서버 오류', exc_info=exc)
     return JSONResponse(
         status_code=500,
-        content={'success': False, 'message': str(exc) or 'Internal Server Error'},
+        content={'success': False, 'message': '일시적인 서버 오류가 발생했습니다.'},
     )
 
 

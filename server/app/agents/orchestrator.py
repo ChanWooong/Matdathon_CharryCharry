@@ -73,6 +73,7 @@ def to_card(session: dict[str, Any]) -> dict[str, Any] | None:
         'energy': action['energy'],
         'reason': action.get('reason'),
         'demotedFrom': action.get('demotedFrom'),
+        'source': session.get('generationSource', 'rules'),
     }
 
 
@@ -146,6 +147,9 @@ async def run_pipeline(session: dict[str, Any], emit: Emit) -> dict[str, Any]:
             round_index,
             rejected_task_ids,
             previous_actions=plan_result['actions'] if plan_result else None,
+        )
+        session['generationSource'] = (
+            'copilot' if plan_result['source'] == 'Copilot' else 'rules'
         )
 
         async def delayed(value: Any) -> Any:

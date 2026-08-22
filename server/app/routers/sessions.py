@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 from typing import Any, AsyncIterator
 
 from fastapi import APIRouter, Request
@@ -13,6 +14,9 @@ router = APIRouter(prefix='/sessions', tags=['sessions'])
 
 MODES = ['sprint', 'minimal']
 DECISIONS = ['done', 'later', 'skip']
+MAX_DUMP_LENGTH = 2000
+MAX_TASKS = 30
+_TASK_SPLIT_PATTERN = re.compile(r'[\n,·、]|\s{2,}')
 
 
 def _error(status: int, message: str) -> JSONResponse:
@@ -29,13 +33,21 @@ async def post_session(request: Request) -> JSONResponse:
     if not isinstance(dump, str) or not dump.strip():
         return _error(400, '덤프 내용을 입력해주세요.')
 
+    normalized_dump = dump.strip()
+    if len(normalized_dump) > MAX_DUMP_LENGTH:
+        return _error(400, f'덤프 내용은 {MAX_DUMP_LENGTH}자 이하로 입력해주세요.')
+
+    task_count = len([item for item in _TASK_SPLIT_PATTERN.split(normalized_dump) if item.strip()])
+    if task_count > MAX_TASKS:
+        return _error(400, f'할 일은 한 번에 {MAX_TASKS}개까지 입력할 수 있습니다.')
+
     if mode not in MODES:
         return _error(400, f"mode는 {' 또는 '.join(MODES)} 여야 합니다.")
 
-    session = create_session(dump.strip(), mode)
+    session = create_session(normalized_dump, mode)
 
     # 이번에 담은 일은 '다음에' 목록에서 뺀다.
-    consume([line.strip() for line in dump.splitlines() if line.strip()])
+    consume([line.strip() for line in normalized_dump.splitlines() if line.strip()])
 
     return JSONResponse(
         status_code=201,

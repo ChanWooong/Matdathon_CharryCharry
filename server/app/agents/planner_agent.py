@@ -237,7 +237,7 @@ async def run_planner(
         if round_index == 0
         else f'반려된 작업 재분해 → 총 {len(actions)}개 행동 ({source})'
     )
-    return {'actions': actions, 'summary': summary}
+    return {'actions': actions, 'summary': summary, 'source': source}
 
 
 def _build_prompt(tasks: list[dict[str, Any]], round_index: int) -> str:
