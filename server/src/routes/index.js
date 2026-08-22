@@ -1,11 +1,10 @@
 import { Router } from 'express';
 import healthRoutes from './healthRoutes.js';
+import sessionRoutes from './sessionRoutes.js';
 
 const router = Router();
 
 router.use('/health', healthRoutes);
-
-// TODO: 기능별 라우터를 여기에 추가합니다.
-// 예) router.use('/restaurants', restaurantRoutes);
+router.use('/sessions', sessionRoutes);
 
 export default router;

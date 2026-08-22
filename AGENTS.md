@@ -38,9 +38,30 @@
 - 완벽한 아키텍처보다 **데모에서 실제로 보여지는 화면과 플로우**가 먼저입니다.
 - 확장성/성능 최적화/테스트 커버리지는 데모가 끝난 뒤에 고민합니다.
 
-<!-- TODO: 프로젝트 이름 (레포명 말고 실제 서비스 이름) -->
-<!-- TODO: 한 줄 설명 - 누가, 어떤 문제를, 어떻게 해결하는 서비스인지 -->
-<!-- TODO: 핵심 데모 시나리오 3~5단계 (예: 1. 로그인 → 2. 목록 조회 → 3. 등록 → 4. 결과 확인) -->
+- **서비스 이름: 지금 이거만 (Next Action 에이전트)**
+- **한 줄 설명:** 할 일이 많아 못 고르는 사람과 귀찮아서 못 시작하는 사람에게, 에이전트 팀이 **다음 물리적 행동 딱 1개**만 골라주는 서비스.
+- **핵심 데모 시나리오**
+  1. 머릿속을 텍스트박스에 그대로 던진다 ("보고서, 메일 답장, 장보기, 운동…")
+  2. 에이전트 6개가 분해·추정·검증·선정하는 과정이 실시간 스트리밍된다
+  3. 행동 카드 1개 + 선정 이유가 뜬다
+  4. `했음` → 지연 없이 다음 행동 카드
+  5. `하기싫음` → Coach가 30초짜리로 강등
+
+> 상세 기획은 [PROJECT_PLAN.md](./PROJECT_PLAN.md) 참고.
+
+### 에이전트 6개 (`server/src/services/agents/`)
+
+| 에이전트 | 파일 | 역할 |
+| --- | --- | --- |
+| Capture | `captureAgent.js` | 덤프를 작업 목록으로 구조화 (마감·에너지 추출) |
+| Planner | `plannerAgent.js` | 작업을 물리적 행동으로 분해 |
+| Estimator | `estimatorAgent.js` | 소요시간·에너지 추정 (Planner와 병렬) |
+| Critic | `criticAgent.js` | 추상적 행동 반려, 최대 2회 재계획 요구 |
+| Picker | `pickerAgent.js` | 도구 호출 후 1개 선정 + 이유 명시 |
+| Coach | `coachAgent.js` | "하기싫음" 시 30초 행동으로 강등 |
+
+오케스트레이션(`orchestrator.js`)은 **병렬 fan-out/fan-in · Critic 루프 · 도구 호출 · 동적 핸드오프** 4가지 패턴을 씁니다.
+에이전트 판단 로직은 현재 **규칙 기반**입니다. LLM으로 교체할 때는 각 `run*Agent()` 함수 내부만 바꾸면 되고, 입출력 형태는 그대로 둡니다.
 
 ---
 
@@ -99,24 +120,29 @@
 │   ├── .env.example
 │   └── src/
 │       ├── main.jsx            # 진입점
-│       ├── App.jsx             # 루트 컴포넌트 (백엔드 헬스체크 표시)
+│       ├── App.jsx             # 루트 컴포넌트 (NextActionPage 렌더)
 │       ├── index.css
-│       ├── api/                # 백엔드 호출 함수 모음 (health.js)
-│       ├── components/         # 재사용 UI 컴포넌트
-│       └── pages/              # 라우트 단위 화면
+│       ├── api/                # 백엔드 호출 함수 모음 (health.js, sessions.js)
+│       ├── components/         # 재사용 UI (DumpForm, AgentTrace, ActionCard)
+│       └── pages/              # 라우트 단위 화면 (NextActionPage)
 ├── server/                     # Node.js + Express 백엔드 (ESM)
 │   ├── .env.example
 │   └── src/
 │       ├── index.js            # 서버 부팅 (process.env.PORT || 3000)
 │       ├── app.js              # Express 앱 구성 (CORS, JSON, 라우터)
-│       ├── routes/             # Express 라우터 (index.js, healthRoutes.js)
-│       ├── controllers/        # 요청 처리 로직 (healthController.js)
+│       ├── routes/             # Express 라우터 (index.js, healthRoutes.js, sessionRoutes.js)
+│       ├── controllers/        # 요청 처리 로직 (healthController.js, sessionsController.js)
 │       ├── middlewares/        # 공통 미들웨어 (errorHandler.js)
-│       └── services/           # 비즈니스 로직 (필요해지면 생성)
+│       └── services/           # 비즈니스 로직
+│           ├── sessionStore.js     # 에이전트 공유 세션 상태 (인메모리)
+│           ├── agentTools.js       # Picker가 호출하는 도구 3종
+│           ├── orchestrator.js     # 병렬 fan-out · Critic 루프 · 핸드오프
+│           └── agents/             # 에이전트 6개
 ├── package.json                # 루트: concurrently로 client+server 동시 실행
 ├── .nvmrc                      # Node 20
 ├── .gitignore
 ├── AGENTS.md
+├── PROJECT_PLAN.md             # 기획안 (문제 정의 · 아키텍처 · 데모 시나리오)
 └── README.md
 ```
 
