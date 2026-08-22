@@ -7,7 +7,7 @@
 
 ## ⚠️ 필수 제약 조건 (Hard Constraints)
 
-> **🚨 이 두 가지는 해커톤 규칙이며 협상 불가입니다. 위반 시 실격될 수 있습니다.**
+> **🚨 아래 다섯 가지는 해커톤 규칙이며 협상 불가입니다. 위반 시 실격될 수 있습니다.**
 > **AI 에이전트는 어떤 작업을 하든 아래 제약을 먼저 확인하고, 위반되는 제안은 하지 마세요.**
 
 ### 1️⃣ AI 코딩 도구는 **GitHub Copilot만** 사용
@@ -24,11 +24,39 @@
 - 타 클라우드의 SDK·CLI·의존성(`aws-sdk`, `@google-cloud/*`, `firebase`, `@supabase/supabase-js` 등)을 설치하지 않습니다.
 - 타 플랫폼 배포 설정 파일(`vercel.json`, `netlify.toml`, `Procfile`, `app.yaml`, `render.yaml`, `firebase.json` 등)을 만들지 않습니다.
 
+### 3️⃣ 결과물은 반드시 **웹 앱**
+
+- ✅ 필수: 브라우저에서 URL로 접속해 사용하는 **웹 애플리케이션**. (React SPA + HTTP API 백엔드)
+- ❌ 금지: 네이티브 모바일 앱(React Native, Flutter, Swift, Kotlin), 데스크톱 앱(Electron, Tauri), CLI 전용 도구, 노트북(.ipynb) 데모를 **최종 결과물로** 제출하는 것.
+- 데모는 반드시 **배포된 웹 URL**에서 브라우저로 시연할 수 있어야 합니다. 로컬 스크립트 실행 결과만으로는 조건을 만족하지 않습니다.
+- 모든 기능은 화면(UI)에서 조작 가능해야 합니다. API만 있고 화면이 없는 기능은 미완성으로 간주합니다.
+
+### 4️⃣ AI 에이전트 구현은 **Microsoft Agent Framework** 필수
+
+- ✅ 필수: **Microsoft Agent Framework** (`microsoft/agent-framework`)로 에이전트/워크플로를 구현합니다.
+  - Python: `agent-framework` (본 프로젝트 채택)
+  - .NET: `Microsoft.Agents.AI`
+- ❌ 금지: LangChain, LlamaIndex, CrewAI, AutoGen(단독), OpenAI Assistants API 직접 호출 등 **다른 에이전트 프레임워크로 대체하는 것**.
+- ⚠️ **Agent Framework에는 공식 JavaScript/TypeScript SDK가 없습니다.** 그래서 백엔드는 **Python**입니다. Node로 에이전트 로직을 구현하지 마세요.
+- LLM 추론은 **Azure OpenAI**를 Agent Framework의 chat client로 연결해 사용합니다.
+
+### 5️⃣ **Copilot SDK** 사용 필수
+
+- ✅ 필수: **GitHub Copilot SDK**를 애플리케이션 코드에 실제로 통합합니다.
+  - Python: `github-copilot-sdk` (본 프로젝트 채택, Python 3.11+)
+  - Node/TS: `@github/copilot-sdk`
+- 단순히 개발 중에 Copilot을 쓴 것으로는 이 조건을 만족하지 않습니다. **런타임에 SDK가 호출되어야** 합니다.
+- Copilot SDK 세션 생성/프롬프트 전송/커스텀 툴 등록 코드는 `server/app/copilot/` 아래에 모읍니다.
+- 데모 시나리오 중 **최소 한 개 이상의 기능이 Copilot SDK를 경유**하도록 설계합니다.
+
 **에이전트 체크리스트 — 코드/의존성/설정을 추가하기 전에 매번 확인:**
 
 - [ ] 이 패키지/서비스가 Azure 이외의 클라우드에 종속되지 않는가?
 - [ ] Azure App Service / Static Web Apps 환경에서 그대로 동작하는가?
 - [ ] 다른 AI 도구 전용 설정을 만들고 있지는 않은가?
+- [ ] 이 기능이 **브라우저 화면에서** 사용 가능한가? (웹 앱 조건)
+- [ ] 에이전트 로직을 Agent Framework 밖에서 직접 구현하고 있지는 않은가?
+- [ ] Copilot SDK 통합이 런타임 코드에 살아있는가?
 
 ---
 
@@ -48,23 +76,30 @@
 
 | 영역 | 스택 |
 | --- | --- |
+| 결과물 형태 | **웹 앱 (브라우저 접속) 고정 · 네이티브/데스크톱/CLI 금지** |
 | 프론트엔드 | React 18 + Vite (JavaScript, TS 아님) |
-| 백엔드 | Node.js + Express 4 (ESM) |
-| Node 런타임 | **Node 20 LTS 고정** (Azure App Service 지원 버전) |
+| 백엔드 | **Python + FastAPI** (Agent Framework·Copilot SDK가 Python이므로 고정) |
+| AI 에이전트 | **Microsoft Agent Framework (`agent-framework`) 필수** |
+| Copilot 연동 | **GitHub Copilot SDK (`github-copilot-sdk`) 필수** |
+| LLM | **Azure OpenAI** (Agent Framework의 chat client로 연결) |
+| Python 런타임 | **Python 3.12 고정** (Azure App Service 지원 · Agent Framework 3.10+, Copilot SDK 3.11+) |
+| Node 런타임 | **Node 20 LTS 고정** (프론트엔드 빌드 전용) |
 | 클라우드 | **Microsoft Azure (고정 · 타 클라우드 금지)** |
-| 패키지 매니저 | **npm** (팀 전체 통일, yarn/pnpm 금지) |
+| 패키지 매니저 | 프론트 **npm** / 백엔드 **pip + requirements.txt** (yarn·pnpm·poetry 금지) |
 | 데이터베이스 | <!-- TODO: 필요해지면 Azure 관리형 서비스로. Azure Database for PostgreSQL 또는 Azure Cosmos DB 후보 --> |
 | 스타일링 | 순수 CSS (`client/src/index.css`) <!-- TODO: 필요해지면 팀 합의 후 변경 --> |
 | 상태 관리 | React 내장 훅 (`useState` / `useContext`) <!-- TODO: 정말 필요할 때만 라이브러리 도입 --> |
 
 > 스택이 확정되면 TODO를 지우고 실제 값으로 채워주세요. 확정 전에는 에이전트가 임의로 라이브러리를 고르지 않습니다.
+> 단, **결과물 형태 / 백엔드 언어 / AI 에이전트 / Copilot 연동 / 클라우드**는 해커톤 필수 제약이므로 변경 대상이 아닙니다.
 
 ### 배포 (Azure 전용)
 
 | 대상 | 기본 후보 |
 | --- | --- |
 | React 프론트엔드 | **Azure Static Web Apps** |
-| Node.js + Express 백엔드 | **Azure App Service** (Linux, Node LTS) |
+| Python + FastAPI 백엔드 | **Azure App Service** (Linux, `PYTHON:3.12`) |
+| LLM 추론 | **Azure OpenAI** |
 | 데이터베이스 (필요 시) | **Azure Database for PostgreSQL** 또는 **Azure Cosmos DB** |
 | 파일/이미지 저장 (필요 시) | **Azure Blob Storage** |
 
@@ -73,17 +108,20 @@
 
 - 위는 **기본 후보**일 뿐이며 최종 선택은 팀이 결정합니다. 다만 **선택지는 Azure 서비스 안에서만** 고릅니다.
 - DB가 필요해지면 로컬 파일 DB나 타사 BaaS 대신 **Azure 관리형 서비스**를 사용합니다.
+- **배포는 선택이 아니라 필수입니다.** 데모 전까지 반드시 Azure에 올라간 웹 URL이 있어야 합니다.
 
-### Node 런타임 버전 고정
+### 런타임 버전 고정
 
-- 로컬과 배포 환경의 Node 버전을 **Node 20 LTS**로 맞춥니다. (Azure App Service 지원 런타임)
-- 루트 / `client/` / `server/` 세 `package.json` 모두에 `engines`가 명시되어 있습니다.
-  ```json
-  "engines": { "node": ">=20 <21" }
-  ```
-- `.nvmrc`(`20`)로 팀원 간 로컬 환경을 통일합니다. `nvm use` 로 적용하세요.
-- Azure가 지원하지 않는 최신/홀수 버전 Node 기능은 사용하지 않습니다.
-- App Service 런타임 지정 시 `NODE:20-lts` 를 사용합니다.
+- **백엔드: Python 3.12.** App Service 런타임 지정 시 `PYTHON:3.12` 를 사용합니다.
+  - 로컬은 `server/.venv` 가상환경을 사용합니다. 전역 설치하지 마세요.
+  - `agent-framework`(3.10+), `github-copilot-sdk`(3.11+) 요구사항을 모두 만족하는 버전입니다.
+- **프론트엔드: Node 20 LTS.** 빌드/개발 서버 전용이며, 런타임 서버로 쓰지 않습니다.
+  - 루트와 `client/` `package.json`에 `engines`가 명시되어 있습니다.
+    ```json
+    "engines": { "node": ">=20 <21" }
+    ```
+  - `.nvmrc`(`20`)로 팀원 간 로컬 환경을 통일합니다. `nvm use` 로 적용하세요.
+- Azure App Service가 지원하지 않는 런타임 버전은 사용하지 않습니다.
 
 ---
 
@@ -91,12 +129,17 @@
 
 실제 레포 구조입니다. 폴더가 추가/변경되면 **이 섹션을 함께 업데이트**해 주세요.
 
+> ⚠️ **마이그레이션 진행 중:** 현재 레포의 `server/`는 초기 스캐폴드인 **Node + Express**입니다.
+> 필수 제약 4️⃣·5️⃣(Agent Framework · Copilot SDK)를 만족하려면 **Python + FastAPI로 교체**해야 하며,
+> 아래 구조가 **목표 구조**입니다. 백엔드 작업 시 아래 구조를 기준으로 작업하세요.
+
 ```
 .
 ├── client/                     # React 프론트엔드 (Vite, JavaScript)
 │   ├── index.html
-│   ├── vite.config.js          # dev proxy: /api → http://localhost:3000
+│   ├── vite.config.js          # dev proxy: /api → http://localhost:8000
 │   ├── .env.example
+│   ├── package.json
 │   └── src/
 │       ├── main.jsx            # 진입점
 │       ├── App.jsx             # 루트 컴포넌트 (백엔드 헬스체크 표시)
@@ -104,37 +147,42 @@
 │       ├── api/                # 백엔드 호출 함수 모음 (health.js)
 │       ├── components/         # 재사용 UI 컴포넌트
 │       └── pages/              # 라우트 단위 화면
-├── server/                     # Node.js + Express 백엔드 (ESM)
+├── server/                     # Python + FastAPI 백엔드
+│   ├── requirements.txt        # fastapi, uvicorn, agent-framework, github-copilot-sdk
 │   ├── .env.example
-│   └── src/
-│       ├── index.js            # 서버 부팅 (process.env.PORT || 3000)
-│       ├── app.js              # Express 앱 구성 (CORS, JSON, 라우터)
-│       ├── routes/             # Express 라우터 (index.js, healthRoutes.js)
-│       ├── controllers/        # 요청 처리 로직 (healthController.js)
-│       ├── middlewares/        # 공통 미들웨어 (errorHandler.js)
-│       └── services/           # 비즈니스 로직 (필요해지면 생성)
+│   └── app/
+│       ├── main.py             # FastAPI 앱 부팅 (uvicorn 진입점, PORT || 8000)
+│       ├── routers/            # APIRouter 정의 (health.py, ...)
+│       ├── services/           # 비즈니스 로직
+│       ├── agents/             # Microsoft Agent Framework 에이전트/워크플로 정의
+│       └── copilot/            # GitHub Copilot SDK 클라이언트·세션·커스텀 툴
 ├── package.json                # 루트: concurrently로 client+server 동시 실행
-├── .nvmrc                      # Node 20
+├── .nvmrc                      # Node 20 (프론트엔드 빌드용)
 ├── .gitignore
 ├── AGENTS.md
 └── README.md
 ```
 
 - 폴더는 **필요해질 때 만듭니다.** 파일 한 개 넣자고 미리 5단계 폴더를 파지 않습니다.
-- `client/`, `server/`, 그리고 루트가 각각 독립된 `package.json`을 가집니다.
-- 프론트엔드/백엔드 모두 **ESM(`"type": "module"`)** 을 사용합니다. `require` 대신 `import`를 쓰세요.
+- 프론트엔드는 `client/package.json`, 백엔드는 `server/requirements.txt`로 의존성을 관리합니다.
+- 프론트엔드는 **ESM(`"type": "module"`)** 을 사용합니다. `require` 대신 `import`를 쓰세요.
+- 에이전트 관련 코드는 `server/app/agents/`, Copilot SDK 관련 코드는 `server/app/copilot/`에 모읍니다. 라우터에 직접 쓰지 마세요.
 
 ---
 
 ## 4. 개발 명령어
 
-패키지 매니저는 **npm**으로 통일합니다. (yarn / pnpm 사용 금지)
+프론트엔드는 **npm**, 백엔드는 **pip + requirements.txt**로 통일합니다. (yarn / pnpm / poetry 사용 금지)
 
 ### 최초 1회 설치
 
 ```bash
-# 루트에서 한 번에 (루트 + client + server)
+# 프론트엔드
 npm run install:all
+
+# 백엔드 (Python 3.12 가상환경)
+cd server && python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
 ### 개발 서버 실행
@@ -143,14 +191,14 @@ npm run install:all
 # 루트에서 프론트 + 백엔드 동시 실행 (권장)
 npm run dev
 #   client → http://localhost:5173
-#   server → http://localhost:3000
+#   server → http://localhost:8000  (FastAPI 문서: /docs)
 
 # 개별 실행이 필요할 때
 npm run dev:client
-npm run dev:server
+cd server && source .venv/bin/activate && uvicorn app.main:app --reload --port 8000
 ```
 
-- Vite dev server의 `/api` 요청은 `http://localhost:3000`으로 프록시됩니다. 프론트에서 CORS 걱정 없이 `/api/...`로 호출하세요.
+- Vite dev server의 `/api` 요청은 `http://localhost:8000`으로 프록시됩니다. 프론트에서 CORS 걱정 없이 `/api/...`로 호출하세요.
 
 ### 빌드 / 프로덕션 실행
 
@@ -159,7 +207,7 @@ npm run dev:server
 npm run build
 
 # 백엔드 프로덕션 실행 (Azure App Service의 시작 명령과 동일)
-npm start
+cd server && uvicorn app.main:app --host 0.0.0.0 --port $PORT
 ```
 
 ### 환경 변수
@@ -169,21 +217,26 @@ npm start
 cp server/.env.example server/.env
 cp client/.env.example client/.env
 
-# server: PORT, CORS_ORIGIN
+# server: PORT, CORS_ORIGIN,
+#         AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_OPENAI_DEPLOYMENT  (Agent Framework)
+#         GITHUB_TOKEN                                                          (Copilot SDK)
 # client: VITE_API_BASE_URL (로컬은 비워두면 Vite proxy가 처리)
 ```
 
 > 배포 환경에서는 `.env` 대신 **Azure App Service의 Application Settings** /
-> **Static Web Apps의 환경 변수(구성)** 에 값을 등록합니다.
+> **Static Web Apps의 환경 변수(구성)** 에 값을 등록합니다. 키를 코드에 넣지 마세요.
 
-### 배포 (Azure)
+### 배포 (Azure · 필수)
 
 ```bash
 # TODO: Azure CLI 로그인 및 배포 명령어를 확정 후 채워주세요.
 # 예) az login
-# 예) az webapp up --runtime "NODE:20-lts" --sku B1   # 백엔드 (App Service)
+# 예) az webapp up --runtime "PYTHON:3.12" --sku B1   # 백엔드 (App Service)
+#     시작 명령: uvicorn app.main:app --host 0.0.0.0 --port $PORT
 # 예) Static Web Apps 는 GitHub Actions 연동으로 자동 배포
 ```
+
+- 배포는 **제출 필수 조건**입니다. 데모 당일에 몰아서 하지 말고 스캐폴드 단계에서 한 번 올려두세요.
 
 ---
 
@@ -191,9 +244,10 @@ cp client/.env.example client/.env
 
 ### 공통
 
-- 들여쓰기 2칸, 세미콜론 사용, 문자열은 작은따옴표(`'`)로 통일합니다.
-- 변수/함수는 `camelCase`, 상수는 `UPPER_SNAKE_CASE`.
 - 주석은 **왜(why)** 를 설명할 때만 답니다. 코드가 설명하는 내용을 반복하지 않습니다.
+- JS(프론트): 들여쓰기 2칸, 세미콜론 사용, 문자열은 작은따옴표(`'`), 변수/함수는 `camelCase`.
+- Python(백엔드): 들여쓰기 4칸, PEP 8, 변수/함수는 `snake_case`, 클래스는 `PascalCase`.
+- 상수는 양쪽 모두 `UPPER_SNAKE_CASE`.
 
 ### 프론트엔드 (React)
 
@@ -203,21 +257,36 @@ cp client/.env.example client/.env
 - 재사용되는 UI는 `components/`, 라우트 단위 화면은 `pages/`.
 - API 호출은 컴포넌트에 직접 쓰지 말고 `api/` 안의 함수로 감싸서 씁니다.
 
-### 백엔드 (Express)
+### 백엔드 (FastAPI)
 
-- 파일명은 `camelCase` 또는 `kebab-case` 중 하나로 통일합니다. (예: `userRoutes.js`)
+- 파일명은 `snake_case`로 통일합니다. (예: `restaurant_router.py`)
 - API 경로는 **복수형 명사 + kebab-case**로 씁니다.
-  - 좋음: `GET /api/restaurants`, `GET /api/restaurants/:id`, `POST /api/restaurants`
+  - 좋음: `GET /api/restaurants`, `GET /api/restaurants/{id}`, `POST /api/restaurants`
   - 나쁨: `GET /api/getRestaurantList`
-- 모든 API는 `/api` 프리픽스를 붙입니다.
+- 모든 API는 `/api` 프리픽스를 붙입니다. (`APIRouter(prefix='/api')`)
 - 응답 형식을 통일합니다.
-  ```js
-  // 성공
-  res.json({ success: true, data: result });
-  // 실패
-  res.status(400).json({ success: false, message: '에러 메시지' });
+  ```python
+  # 성공
+  return {'success': True, 'data': result}
+  # 실패
+  raise HTTPException(status_code=400, detail='에러 메시지')
   ```
-- 라우터는 경로 정의만, 실제 로직은 컨트롤러에 둡니다.
+- 라우터는 경로 정의만, 실제 로직은 `services/`에 둡니다.
+- 에이전트 정의는 `agents/`, Copilot SDK 호출은 `copilot/`에만 둡니다. 라우터에서 프레임워크를 직접 조립하지 않습니다.
+- LLM/Copilot 호출은 모두 `async` 로 작성해 요청이 블로킹되지 않게 합니다.
+
+### AI 에이전트 (Microsoft Agent Framework)
+
+- 에이전트는 `server/app/agents/` 안에서 Agent Framework API로 정의합니다.
+- chat client는 **Azure OpenAI**를 사용하고, 엔드포인트·키·배포명은 환경 변수로만 주입합니다.
+- 툴(function tool)은 순수 함수로 작성해 `services/`의 로직을 호출하는 얇은 래퍼로 둡니다.
+- 프레임워크가 제공하는 기능(워크플로, 미들웨어, 스레드)을 직접 재구현하지 않습니다.
+
+### Copilot SDK
+
+- `server/app/copilot/` 안에서 클라이언트/세션 생성을 감싸고, 나머지 코드는 그 래퍼만 씁니다.
+- 인증 토큰은 환경 변수(`GITHUB_TOKEN`)로만 주입합니다. 코드에 넣지 않습니다.
+- 세션은 사용 후 반드시 정리(`disconnect` / `stop`)합니다.
 
 ---
 
@@ -230,13 +299,15 @@ cp client/.env.example client/.env
 - **새 의존성 추가 전에 반드시 물어봅니다.** 표준 라이브러리나 이미 설치된 패키지로 해결되면 그걸 씁니다.
   추가가 필요하다면 **Azure App Service / Static Web Apps 환경에서 동작 가능한지 먼저 확인**합니다.
   - 타 클라우드(AWS/GCP/Firebase/Supabase 등)에 종속된 SDK는 후보에서 제외합니다.
-  - 네이티브 빌드가 필요하거나 Node LTS 버전과 호환되지 않는 패키지는 피합니다.
+  - **에이전트 관련 라이브러리는 추가하지 않습니다.** Agent Framework로 해결합니다. (LangChain 등 금지)
+  - Python 3.12 / Node 20에서 동작하지 않거나, 네이티브 빌드가 필요한 무거운 패키지는 피합니다.
   - 특정 플랫폼 전용 런타임(Vercel Edge, Cloudflare Workers 등)을 전제로 하는 패키지는 쓰지 않습니다.
 - **기존 코드 스타일을 따릅니다.** 새 스타일을 도입하지 말고, 주변 파일을 먼저 읽고 같은 방식으로 씁니다.
 - **큰 리팩터링은 먼저 물어봅니다.** 요청 범위 밖의 파일을 건드려야 할 것 같으면 진행 전에 확인합니다.
 - **변경은 최소 범위로.** 요청받은 것만 고치고, 눈에 띄는 무관한 문제는 고치지 말고 알려만 줍니다.
-- **모르면 추측하지 말고 물어봅니다.** 특히 스택이 TODO로 남아있는 항목(DB, 패키지 매니저 등)은 임의로 정하지 않습니다.
+- **모르면 추측하지 말고 물어봅니다.** 특히 스택이 TODO로 남아있는 항목(DB 등)은 임의로 정하지 않습니다.
 - **[필수 제약 조건](#️-필수-제약-조건-hard-constraints)을 항상 먼저 확인합니다.** 배포/인프라/외부 서비스 관련 제안은 **Azure 범위 안에서만** 합니다.
+- **새 기능은 화면까지 만들어야 끝입니다.** API만 만들고 UI를 빼놓지 않습니다. (웹 앱 필수 조건)
 - **작업 후 실제로 동작하는지 확인합니다.** 최소한 서버가 뜨는지, 화면이 렌더되는지는 확인합니다.
 
 ### 커밋 메시지
@@ -266,7 +337,11 @@ Conventional Commits 형식을 씁니다. 제목은 한 줄, 한국어/영어 �
 - ❌ **Azure 외 플랫폼 배포 설정 파일 생성 금지.** `vercel.json`, `netlify.toml`, `Procfile`, `app.yaml`, `render.yaml`, `railway.json`, `fly.toml`, `firebase.json`, `wrangler.toml` 등.
 - ❌ **타 클라우드 관리형 서비스 사용 금지.** DB, 스토리지, 인증, 함수 실행 모두 Azure 서비스로 해결합니다.
 - ❌ **GitHub Copilot 외 AI 도구 사용 및 관련 설정 파일 추가 금지.** `.cursorrules`, `.cursor/`, `CLAUDE.md`, `.windsurfrules` 등.
-- ❌ **Azure App Service가 지원하지 않는 Node 버전 사용 금지.**
+- ❌ **Azure App Service가 지원하지 않는 런타임 버전 사용 금지.** (Python 3.12 / Node 20 고정)
+- ❌ **웹 앱이 아닌 형태의 결과물 금지.** React Native / Flutter / Electron / Tauri / CLI 전용 도구 / 노트북 데모.
+- ❌ **Agent Framework 외 에이전트 프레임워크 사용 금지.** LangChain, LlamaIndex, CrewAI, OpenAI Assistants API 직접 호출 등.
+- ❌ **Copilot SDK 통합 제거·우회 금지.** 런타임에 SDK를 실제로 호출하는 경로가 항상 있어야 합니다.
+- ❌ **Azure 배포 생략 금지.** 로컬에서만 도는 데모는 제출 조건을 만족하지 않습니다.
 
 ### 🚫 일반 금지
 
