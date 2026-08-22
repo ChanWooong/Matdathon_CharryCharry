@@ -77,23 +77,22 @@
 
 > 상세 기획은 [PROJECT_PLAN.md](./PROJECT_PLAN.md) 참고.
 
-### 에이전트 6개 (`server/src/services/agents/`)
+### 에이전트 6개 (`server/app/agents/`)
 
 | 에이전트 | 파일 | 역할 |
 | --- | --- | --- |
-| Capture | `captureAgent.js` | 덤프를 작업 목록으로 구조화 (마감·에너지 추출) |
-| Planner | `plannerAgent.js` | 작업을 물리적 행동으로 분해 |
-| Estimator | `estimatorAgent.js` | 소요시간·에너지 추정 (Planner와 병렬) |
-| Critic | `criticAgent.js` | 추상적 행동 반려, 최대 2회 재계획 요구 |
-| Picker | `pickerAgent.js` | 도구 호출 후 1개 선정 + 이유 명시 |
-| Coach | `coachAgent.js` | "하기싫음" 시 30초 행동으로 강등 |
+| Capture | `capture_agent.py` | 덤프를 작업 목록으로 구조화 (마감·에너지 추출) |
+| Planner | `planner_agent.py` | 작업을 물리적 행동으로 분해 |
+| Estimator | `estimator_agent.py` | 소요시간·에너지 추정 (Planner와 병렬) |
+| Critic | `critic_agent.py` | 추상적 행동 반려, 최대 2회 재계획 요구 |
+| Picker | `picker_agent.py` | 도구 호출 후 1개 선정 + 이유 명시 (Copilot SDK로 이유 문장 생성) |
+| Coach | `coach_agent.py` | "하기싫음" 시 30초 행동으로 강등 |
 
-오케스트레이션(`orchestrator.js`)은 **병렬 fan-out/fan-in · Critic 루프 · 도구 호출 · 동적 핸드오프** 4가지 패턴을 씁니다.
+오케스트레이션(`orchestrator.py`)은 **병렬 fan-out/fan-in · Critic 루프 · 도구 호출 · 동적 핸드오프** 4가지 패턴을 씁니다.
 
-> 🚧 **현재 구현은 Node/Express + 규칙 기반이라 필수 제약 4️⃣·5️⃣를 아직 만족하지 않습니다.**
-> 에이전트 6개와 오케스트레이션을 **Python + Microsoft Agent Framework**로 이전하고, 판단 로직은
-> **Azure OpenAI**(Agent Framework chat client)로 교체해야 합니다. 입출력 형태와 프론트엔드 계약(`/api/sessions`)은
-> 그대로 유지하므로 `client/`는 수정할 필요가 없습니다. 마이그레이션 대응표는 [3. 디렉터리 구조](#3-디렉터리-구조) 참고.
+**LLM 호출 범위(`AGENT_MODE`)** — 에이전트 호출은 수십 초가 걸려 6개를 전부 LLM으로 돌리면 데모가 불가능합니다.
+그래서 판단 로직은 결정적인 규칙 기반으로 두고, `AGENT_MODE=copilot` 일 때 **Picker의 "선정 이유" 문장만**
+`GitHubCopilotAgent`(Agent Framework + Copilot SDK)가 생성합니다. 타임아웃·예외 시 규칙 기반 문장으로 폴백합니다.
 
 ---
 
@@ -107,7 +106,7 @@
 | AI 에이전트 | **Microsoft Agent Framework (`agent-framework`) 필수** |
 | Copilot 연동 | **GitHub Copilot SDK (`github-copilot-sdk`) 필수** |
 | LLM | **Azure OpenAI** (Agent Framework의 chat client로 연결) |
-| Python 런타임 | **Python 3.12 고정** (Azure App Service 지원 · Agent Framework 3.10+, Copilot SDK 3.11+) |
+| Python 런타임 | **Python 3.12 이상** (Azure App Service 지원 · Agent Framework 3.10+, Copilot SDK 3.11+) |
 | Node 런타임 | **Node 20 LTS 고정** (프론트엔드 빌드 전용) |
 | 클라우드 | **Microsoft Azure (고정 · 타 클라우드 금지)** |
 | 패키지 매니저 | 프론트 **npm** / 백엔드 **pip + requirements.txt** (yarn·pnpm·poetry 금지) |
@@ -137,7 +136,7 @@
 
 ### 런타임 버전 고정
 
-- **백엔드: Python 3.12.** App Service 런타임 지정 시 `PYTHON:3.12` 를 사용합니다.
+- **백엔드: Python 3.12 이상.** App Service 런타임 지정 시 `PYTHON:3.12` 를 사용합니다.
   - 로컬은 `server/.venv` 가상환경을 사용합니다. 전역 설치하지 마세요.
   - `agent-framework`(3.10+), `github-copilot-sdk`(3.11+) 요구사항을 모두 만족하는 버전입니다.
 - **프론트엔드: Node 20 LTS.** 빌드/개발 서버 전용이며, 런타임 서버로 쓰지 않습니다.
@@ -154,19 +153,8 @@
 
 실제 레포 구조입니다. 폴더가 추가/변경되면 **이 섹션을 함께 업데이트**해 주세요.
 
-> ⚠️ **마이그레이션 진행 중:** 현재 레포의 `server/`는 **Node + Express**이고, 에이전트 6개도 규칙 기반 JS입니다.
-> 필수 제약 4️⃣·5️⃣(Agent Framework · Copilot SDK)를 만족하려면 **Python + FastAPI로 교체**해야 하며,
-> 아래 구조가 **목표 구조**입니다. 백엔드 작업 시 아래 구조를 기준으로 작업하세요.
->
-> | 현재 (Node) | 목표 (Python) |
-> | --- | --- |
-> | `server/src/index.js`, `app.js` | `server/app/main.py` |
-> | `server/src/routes/`, `controllers/` | `server/app/routers/` |
-> | `server/src/services/sessionStore.js` | `server/app/services/session_store.py` |
-> | `server/src/services/agentTools.js` | `server/app/services/agent_tools.py` (Agent Framework function tool) |
-> | `server/src/services/agents/*.js` | `server/app/agents/*.py` (Agent Framework 에이전트) |
-> | `server/src/services/orchestrator.js` | `server/app/agents/orchestrator.py` (Agent Framework 워크플로) |
-> | (없음) | `server/app/copilot/` (Copilot SDK 통합 · 신규) |
+> ✅ **Python 마이그레이션 완료.** 백엔드는 Python + FastAPI 단일 스택이며 `server/src/`(Express)는 삭제됐습니다.
+> 프론트엔드 계약(`/api/sessions`, SSE 이벤트 스키마, `{success, data}` 응답)은 그대로 유지됩니다.
 
 ```
 .
@@ -182,15 +170,15 @@
 │       ├── api/                # 백엔드 호출 함수 모음 (health.js, sessions.js)
 │       ├── components/         # 재사용 UI (TaskPicker, AgentTrace, ActionCard)
 │       └── pages/              # 라우트 단위 화면 (NextActionPage)
-├── server/                     # Python + FastAPI 백엔드 ← 목표 (현재는 Node/Express)
-│   ├── requirements.txt        # fastapi, uvicorn, agent-framework, github-copilot-sdk
+├── server/                     # Python + FastAPI 백엔드
+│   ├── requirements.txt        # fastapi, uvicorn, agent-framework-core, agent-framework-github-copilot
 │   ├── .env.example
 │   └── app/
 │       ├── main.py             # FastAPI 앱 부팅 (uvicorn 진입점, PORT || 8000)
 │       ├── routers/            # APIRouter 정의 (health.py, sessions.py)
 │       ├── services/           # 비즈니스 로직 (session_store.py, agent_tools.py)
-│       ├── agents/             # Agent Framework 에이전트 6개 + 오케스트레이션
-│       └── copilot/            # GitHub Copilot SDK 클라이언트·세션·커스텀 툴
+│       ├── agents/             # Agent Framework 에이전트 6개 + orchestrator.py
+│       └── copilot/            # GitHub Copilot SDK 클라이언트 (client.py)
 ├── package.json                # 루트: concurrently로 client+server 동시 실행
 ├── .nvmrc                      # Node 20 (프론트엔드 빌드용)
 ├── .gitignore
@@ -217,7 +205,7 @@
 npm run install:all
 
 # 백엔드 (Python 3.12 가상환경)
-cd server && python3.12 -m venv .venv && source .venv/bin/activate
+cd server && python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
@@ -373,7 +361,7 @@ Conventional Commits 형식을 씁니다. 제목은 한 줄, 한국어/영어 �
 - ❌ **Azure 외 플랫폼 배포 설정 파일 생성 금지.** `vercel.json`, `netlify.toml`, `Procfile`, `app.yaml`, `render.yaml`, `railway.json`, `fly.toml`, `firebase.json`, `wrangler.toml` 등.
 - ❌ **타 클라우드 관리형 서비스 사용 금지.** DB, 스토리지, 인증, 함수 실행 모두 Azure 서비스로 해결합니다.
 - ❌ **GitHub Copilot 외 AI 도구 사용 및 관련 설정 파일 추가 금지.** `.cursorrules`, `.cursor/`, `CLAUDE.md`, `.windsurfrules` 등.
-- ❌ **Azure App Service가 지원하지 않는 런타임 버전 사용 금지.** (Python 3.12 / Node 20 고정)
+- ❌ **Azure App Service가 지원하지 않는 런타임 버전 사용 금지.** (Python 3.12 이상 / Node 20 고정)
 - ❌ **웹 앱이 아닌 형태의 결과물 금지.** React Native / Flutter / Electron / Tauri / CLI 전용 도구 / 노트북 데모.
 - ❌ **Agent Framework 외 에이전트 프레임워크 사용 금지.** LangChain, LlamaIndex, CrewAI, OpenAI Assistants API 직접 호출 등.
 - ❌ **Copilot SDK 통합 제거·우회 금지.** 런타임에 SDK를 실제로 호출하는 경로가 항상 있어야 합니다.

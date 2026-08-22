@@ -3,7 +3,8 @@
 **아맞다 해야해** — "오늘 뭐 하지?"를 없애는 Next Action 에이전트.
 할 일을 관리하지 않습니다. **결정과 착수를 대신합니다.**
 
-React(Vite) 프론트엔드 + Node.js/Express 백엔드.
+React(Vite) 프론트엔드 + Python/FastAPI 백엔드.
+에이전트 오케스트레이션은 **Microsoft Agent Framework**, 문장 생성은 **GitHub Copilot SDK**를 사용합니다.
 
 > 🤖 AI 코딩 에이전트를 사용한다면 **[AGENTS.md](./AGENTS.md)를 먼저 읽어주세요.**
 > 프로젝트 규칙과 **필수 제약 조건(GitHub Copilot 전용 / Azure 전용)** 이 정리되어 있습니다.
@@ -14,11 +15,13 @@ React(Vite) 프론트엔드 + Node.js/Express 백엔드.
 
 ## 요구 사항
 
-- **Node.js 20 LTS** (Azure App Service 지원 버전) — `.nvmrc` 제공
-- **npm** (yarn / pnpm 사용 금지)
+- **Node.js 20 LTS** (프론트엔드 빌드용) — `.nvmrc` 제공
+- **Python 3.12 이상** (백엔드. Azure App Service 런타임은 `PYTHON:3.12`)
+- **npm** (yarn / pnpm 사용 금지) / **pip + venv** (백엔드)
 
 ```bash
-nvm use   # .nvmrc 의 Node 20 사용
+nvm use          # .nvmrc 의 Node 20 사용
+python3 --version  # 3.12 이상인지 확인
 ```
 
 ## 설치
@@ -27,9 +30,12 @@ nvm use   # .nvmrc 의 Node 20 사용
 git clone https://github.com/ChanWooong/Matdathon_CharryCharry.git
 cd Matdathon_CharryCharry
 
-# 루트 + client + server 의존성 한 번에 설치
+# 루트 + client(npm) + server(venv + pip) 의존성 한 번에 설치
 npm run install:all
 ```
+
+`install:all` 은 `server/.venv` 가상환경을 만들고 `server/requirements.txt` 를 설치합니다.
+백엔드만 다시 설치하려면 `npm run install:server`.
 
 ## 환경 변수
 
@@ -40,9 +46,11 @@ cp client/.env.example client/.env
 
 | 위치 | 키 | 설명 |
 | --- | --- | --- |
-| `server/.env` | `PORT` | 서버 포트 (기본 3000). Azure에서는 자동 주입되므로 설정하지 않음 |
+| `server/.env` | `PORT` | 서버 포트 (기본 8000). Azure에서는 자동 주입되므로 설정하지 않음 |
 | `server/.env` | `CORS_ORIGIN` | 허용 오리진 (기본 `http://localhost:5173`) |
 | `client/.env` | `VITE_API_BASE_URL` | 백엔드 주소. 로컬은 비워두면 Vite proxy가 처리 |
+| `server/.env` | `AGENT_MODE` | `rules`(기본) 또는 `copilot`. `copilot` 이면 Picker의 선정 이유를 Copilot SDK가 생성 |
+| `server/.env` | `COPILOT_TIMEOUT_SECONDS` | Copilot 호출 타임아웃 (기본 20초). 초과하면 규칙 기반 문장으로 폴백 |
 
 실제 `.env` 파일은 **커밋하지 않습니다.**
 
@@ -53,7 +61,7 @@ npm run dev
 ```
 
 - 프론트엔드: http://localhost:5173
-- 백엔드: http://localhost:3000
+- 백엔드: http://localhost:8000 (FastAPI 문서: http://localhost:8000/docs)
 
 `npm run dev` 하나로 둘 다 실행됩니다. 개별 실행은 `npm run dev:client` / `npm run dev:server`.
 
@@ -72,16 +80,16 @@ npm run dev
 | `POST` | `/api/sessions/:sessionId/decisions` | 반응 전달 → 다음 카드. body: `{ decision: "done" \| "later" \| "skip" }` |
 
 ```bash
-curl http://localhost:3000/api/health
+curl http://localhost:8000/api/health
 
-SID=$(curl -s -X POST http://localhost:3000/api/sessions \
+SID=$(curl -s -X POST http://localhost:8000/api/sessions \
   -H 'Content-Type: application/json' \
   -d '{"dump":"보고서 오늘까지\n메일 답장\n장보기\n운동","mode":"sprint"}' \
   | python3 -c 'import sys,json;print(json.load(sys.stdin)["data"]["sessionId"])')
 
-curl -N "http://localhost:3000/api/sessions/$SID/events"
+curl -N "http://localhost:8000/api/sessions/$SID/events"
 
-curl -X POST "http://localhost:3000/api/sessions/$SID/decisions" \
+curl -X POST "http://localhost:8000/api/sessions/$SID/decisions" \
   -H 'Content-Type: application/json' -d '{"decision":"done"}'
 ```
 
@@ -98,14 +106,14 @@ curl -X POST "http://localhost:3000/api/sessions/$SID/decisions" \
 
 ```bash
 npm run build   # 프론트엔드 빌드 → client/dist
-npm start       # 백엔드 프로덕션 실행
+npm start       # 백엔드 프로덕션 실행 (uvicorn, $PORT || 8000)
 ```
 
 ## 프로젝트 구조
 
 ```
 client/   React + Vite 프론트엔드 (할 일 고르기 → 진행 스트리밍 → 행동 카드)
-server/   Express 백엔드 (routes / controllers / services / agents)
+server/   FastAPI 백엔드 (app/routers · services · agents · copilot)
 ```
 
 자세한 구조와 코드 컨벤션은 [AGENTS.md](./AGENTS.md)를 참고하세요.
@@ -117,7 +125,7 @@ server/   Express 백엔드 (routes / controllers / services / agents)
 | 대상 | 서비스 |
 | --- | --- |
 | 프론트엔드 | Azure Static Web Apps |
-| 백엔드 | Azure App Service (Linux, `NODE:20-lts`) |
+| 백엔드 | Azure App Service (Linux, `PYTHON:3.12`) |
 | DB (필요 시) | Azure Database for PostgreSQL / Azure Cosmos DB |
 
 <!-- TODO: 실제 배포 절차와 리소스 정보를 확정 후 추가해주세요. -->
