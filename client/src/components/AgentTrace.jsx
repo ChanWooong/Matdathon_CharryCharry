@@ -30,6 +30,7 @@ export default function AgentTrace({ events }) {
 
   return (
     <section className="panel">
+      <p className="eyebrow">AGENT BOARD</p>
       <h2>정리하는 중</h2>
       <ul className="trace">
         {events.map((event, index) => {
