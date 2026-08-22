@@ -1,7 +1,8 @@
 :root {
   font-family: system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', sans-serif;
   color: #1f2328;
-  background-color: #f6f8fa;
+  background-color: #ffffff;
+  line-height: 1.5;
 }
 
 body {
@@ -9,199 +10,228 @@ body {
 }
 
 .app {
-  max-width: 640px;
+  max-width: 520px;
   margin: 0 auto;
-  padding: 48px 24px;
+  padding: 40px 20px 64px;
+}
+
+header {
+  margin-bottom: 28px;
 }
 
 h1 {
-  margin: 0 0 8px;
-  font-size: 28px;
+  margin: 0 0 4px;
+  font-size: 24px;
 }
 
 .subtitle {
-  margin: 0 0 32px;
-  color: #656d76;
-}
-
-.card {
-  padding: 20px;
-  border: 1px solid #d0d7de;
-  border-radius: 8px;
-  background-color: #ffffff;
-}
-
-.card h2 {
-  margin: 0 0 12px;
-  font-size: 18px;
-}
-
-.status {
   margin: 0;
-  font-weight: 600;
+  font-size: 14px;
+  color: #6a737d;
 }
 
-.status.ok {
-  color: #1a7f37;
+h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
 }
 
-.status.error {
-  color: #cf222e;
-}
-
-pre {
-  margin: 12px 0 0;
-  padding: 12px;
-  overflow-x: auto;
+.panel {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid #e1e4e8;
   border-radius: 6px;
-  background-color: #f6f8fa;
+}
+
+.hint {
+  margin: 0 0 12px;
   font-size: 13px;
+  color: #6a737d;
 }
 
 button {
   font: inherit;
   cursor: pointer;
-  padding: 10px 16px;
-  border: 1px solid #d0d7de;
-  border-radius: 8px;
+  padding: 8px 14px;
+  border: 1px solid #d8dce0;
+  border-radius: 6px;
   background-color: #ffffff;
   color: #1f2328;
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 button.primary {
-  border-color: #1f883d;
-  background-color: #1f883d;
+  border-color: #1f2328;
+  background-color: #1f2328;
   color: #ffffff;
+}
+
+button.wide {
+  width: 100%;
+  padding: 12px;
   font-weight: 600;
 }
 
 button.link {
-  margin-top: 16px;
+  display: block;
+  margin: 16px auto 0;
   padding: 0;
   border: none;
   background: none;
-  color: #656d76;
+  color: #6a737d;
+  font-size: 13px;
   text-decoration: underline;
 }
 
-.dump-form {
+/* 담을 일 고르기 */
+.chips {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
-.dump-input {
-  font: inherit;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 12px;
-  border: 1px solid #d0d7de;
-  border-radius: 8px;
-  resize: vertical;
+.chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 14px;
 }
 
-.mode-picker {
+.add-row {
   display: flex;
   gap: 8px;
+}
+
+.add-row input {
+  font: inherit;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid #d8dce0;
+  border-radius: 6px;
+}
+
+.task-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid #f0f2f4;
+}
+
+.task-list li:first-child {
+  border-top: none;
+}
+
+button.remove {
+  padding: 0 8px;
+  border: none;
+  background: none;
+  color: #8b949e;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.modes {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 button.mode {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-weight: 600;
+  gap: 2px;
+  padding: 12px;
   text-align: left;
 }
 
 button.mode span {
   font-size: 12px;
-  font-weight: 400;
-  color: #656d76;
+  color: #6a737d;
 }
 
-button.mode.active {
-  border-color: #0969da;
-  background-color: #ddf4ff;
+button.mode.selected {
+  border-color: #1f2328;
 }
 
-.trace ul {
-  margin: 0;
+/* 진행 상황 */
+.trace {
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.trace-item {
+.trace li {
   display: flex;
   gap: 10px;
-  padding: 8px 0;
-  border-top: 1px solid #f0f2f4;
+  padding: 6px 0;
 }
 
-.trace-item:first-child {
-  border-top: none;
-}
-
-.trace-item.retry .trace-line {
-  color: #9a6700;
-}
-
-.trace-line {
+.trace p {
   margin: 0;
   font-size: 14px;
 }
 
-.trace-detail {
-  margin: 6px 0 0;
-  padding-left: 18px;
-  font-size: 13px;
-  color: #656d76;
+.trace .marker {
+  width: 14px;
+  color: #8b949e;
+  text-align: center;
 }
 
-.eyebrow {
+.trace .retry p {
+  color: #8a6d00;
+}
+
+.detail {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 13px;
+  color: #6a737d;
+}
+
+/* 행동 카드 */
+.action .from {
   margin: 0 0 6px;
   font-size: 13px;
-  color: #656d76;
+  color: #6a737d;
 }
 
 .action-title {
-  margin: 0 0 12px;
-  font-size: 26px;
-  line-height: 1.3;
+  margin: 0 0 10px;
+  font-size: 22px;
+  line-height: 1.35;
 }
 
 .meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   margin: 0 0 12px;
   font-size: 13px;
-  color: #656d76;
+  color: #6a737d;
 }
 
-.meta span {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background-color: #f6f8fa;
-}
-
-.demoted {
+.note {
   margin: 0 0 8px;
   font-size: 13px;
-  color: #9a6700;
+  color: #8a6d00;
 }
 
 .reason {
-  margin: 0 0 20px;
+  margin: 0 0 18px;
   padding: 10px 12px;
-  border-radius: 8px;
-  background-color: #f6f8fa;
+  border-left: 2px solid #e1e4e8;
   font-size: 14px;
+  color: #45494e;
 }
 
 .decisions {
@@ -214,21 +244,22 @@ button.mode.active {
 }
 
 .ai-notice {
-  margin: 16px 0 0;
+  margin: 14px 0 0;
   font-size: 12px;
-  color: #8c959f;
+  color: #9aa0a6;
 }
 
-.finished h2 {
-  margin: 0 0 12px;
+.error {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid #f0c9c9;
+  border-radius: 6px;
+  font-size: 14px;
+  color: #b02020;
 }
 
-@media (max-width: 480px) {
-  .app {
-    padding: 24px 16px;
-  }
-
-  .mode-picker,
+@media (max-width: 420px) {
+  .modes,
   .decisions {
     flex-direction: column;
   }

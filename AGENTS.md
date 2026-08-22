@@ -66,10 +66,10 @@
 - 완벽한 아키텍처보다 **데모에서 실제로 보여지는 화면과 플로우**가 먼저입니다.
 - 확장성/성능 최적화/테스트 커버리지는 데모가 끝난 뒤에 고민합니다.
 
-- **서비스 이름: 지금 이거만 (Next Action 에이전트)**
+- **서비스 이름: 아맞다 해야해 (Next Action 에이전트)**
 - **한 줄 설명:** 할 일이 많아 못 고르는 사람과 귀찮아서 못 시작하는 사람에게, 에이전트 팀이 **다음 물리적 행동 딱 1개**만 골라주는 서비스.
 - **핵심 데모 시나리오**
-  1. 머릿속을 텍스트박스에 그대로 던진다 ("보고서, 메일 답장, 장보기, 운동…")
+  1. 밀린 일을 카드에서 골라 담는다 (직접 입력도 가능)
   2. 에이전트 6개가 분해·추정·검증·선정하는 과정이 실시간 스트리밍된다
   3. 행동 카드 1개 + 선정 이유가 뜬다
   4. `했음` → 지연 없이 다음 행동 카드
@@ -180,7 +180,7 @@
 │       ├── App.jsx             # 루트 컴포넌트 (NextActionPage 렌더)
 │       ├── index.css
 │       ├── api/                # 백엔드 호출 함수 모음 (health.js, sessions.js)
-│       ├── components/         # 재사용 UI (DumpForm, AgentTrace, ActionCard)
+│       ├── components/         # 재사용 UI (TaskPicker, AgentTrace, ActionCard)
 │       └── pages/              # 라우트 단위 화면 (NextActionPage)
 ├── server/                     # Python + FastAPI 백엔드 ← 목표 (현재는 Node/Express)
 │   ├── requirements.txt        # fastapi, uvicorn, agent-framework, github-copilot-sdk

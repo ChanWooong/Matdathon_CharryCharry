@@ -1,6 +1,6 @@
 # Matdathon_CharryCharry
 
-**지금 이거만** — "오늘 뭐 하지?"를 없애는 Next Action 에이전트.
+**아맞다 해야해** — "오늘 뭐 하지?"를 없애는 Next Action 에이전트.
 할 일을 관리하지 않습니다. **결정과 착수를 대신합니다.**
 
 React(Vite) 프론트엔드 + Node.js/Express 백엔드.
@@ -8,7 +8,7 @@ React(Vite) 프론트엔드 + Node.js/Express 백엔드.
 > 🤖 AI 코딩 에이전트를 사용한다면 **[AGENTS.md](./AGENTS.md)를 먼저 읽어주세요.**
 > 프로젝트 규칙과 **필수 제약 조건(GitHub Copilot 전용 / Azure 전용)** 이 정리되어 있습니다.
 
-머릿속을 그대로 던지면 에이전트 6개(Capture / Planner / Estimator / Critic / Picker / Coach)가
+밀린 일을 카드에서 골라 담으면 에이전트 6개(Capture / Planner / Estimator / Critic / Picker / Coach)가
 분해·추정·검증·선정을 거쳐 **다음 물리적 행동 1개**만 남깁니다.
 상세 기획은 [PROJECT_PLAN.md](./PROJECT_PLAN.md) 참고.
 
@@ -57,8 +57,8 @@ npm run dev
 
 `npm run dev` 하나로 둘 다 실행됩니다. 개별 실행은 `npm run dev:client` / `npm run dev:server`.
 
-브라우저에서 http://localhost:5173 을 열면 덤프 화면이 뜹니다.
-할 일을 던지고 모드를 고른 뒤 **다음 행동 받기**를 누르면
+브라우저에서 http://localhost:5173 을 열면 할 일 고르기 화면이 뜹니다.
+카드에서 할 일을 담고 모드를 고른 뒤 **다음에 할 것 하나만 받기**를 누르면
 에이전트 진행 과정이 스트리밍되고 행동 카드 1개가 나옵니다.
 
 ## API
@@ -104,7 +104,7 @@ npm start       # 백엔드 프로덕션 실행
 ## 프로젝트 구조
 
 ```
-client/   React + Vite 프론트엔드 (덤프 → 진행 스트리밍 → 행동 카드)
+client/   React + Vite 프론트엔드 (할 일 고르기 → 진행 스트리밍 → 행동 카드)
 server/   Express 백엔드 (routes / controllers / services / agents)
 ```
 

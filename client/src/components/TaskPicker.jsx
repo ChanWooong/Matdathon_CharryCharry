@@ -1,0 +1,137 @@
+import { useState } from 'react';
+
+// 처음 온 사람이 빈 화면 앞에서 막히지 않도록 자주 나오는 일을 미리 깔아둔다.
+const SUGGESTIONS = [
+  '보고서 쓰기',
+  '메일 답장',
+  '장보기',
+  '운동',
+  '방 청소',
+  '설거지',
+  '빨래',
+  '공부',
+  '전화하기',
+  '예약하기',
+  '코드 수정',
+  '자료 정리',
+];
+
+export default function TaskPicker({ onSubmit, disabled }) {
+  const [tasks, setTasks] = useState([]);
+  const [draft, setDraft] = useState('');
+  const [mode, setMode] = useState('sprint');
+
+  function addTask(title) {
+    const trimmed = title.trim();
+    if (trimmed.length === 0 || tasks.includes(trimmed)) return;
+    setTasks((prev) => [...prev, trimmed]);
+  }
+
+  function removeTask(title) {
+    setTasks((prev) => prev.filter((task) => task !== title));
+  }
+
+  function handleAdd(event) {
+    event.preventDefault();
+    addTask(draft);
+    setDraft('');
+  }
+
+  function handleSubmit() {
+    if (tasks.length === 0) return;
+    onSubmit({ dump: tasks.join('\n'), mode });
+  }
+
+  const remaining = SUGGESTIONS.filter((item) => !tasks.includes(item));
+
+  return (
+    <div className="picker">
+      <section className="panel">
+        <h2>뭐가 밀려 있나요?</h2>
+        <p className="hint">눌러서 담으세요. 순서는 상관없습니다.</p>
+
+        <div className="chips">
+          {remaining.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className="chip"
+              onClick={() => addTask(item)}
+              disabled={disabled}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+
+        <form className="add-row" onSubmit={handleAdd}>
+          <input
+            type="text"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="직접 적기"
+            disabled={disabled}
+          />
+          <button type="submit" disabled={disabled || draft.trim().length === 0}>
+            추가
+          </button>
+        </form>
+      </section>
+
+      {tasks.length > 0 && (
+        <section className="panel">
+          <h2>담은 일 {tasks.length}개</h2>
+          <ul className="task-list">
+            {tasks.map((task) => (
+              <li key={task}>
+                <span>{task}</span>
+                <button
+                  type="button"
+                  className="remove"
+                  onClick={() => removeTask(task)}
+                  aria-label={`${task} 빼기`}
+                  disabled={disabled}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="panel">
+        <h2>지금 상태는요?</h2>
+        <div className="modes">
+          <button
+            type="button"
+            className={mode === 'sprint' ? 'mode selected' : 'mode'}
+            onClick={() => setMode('sprint')}
+            disabled={disabled}
+          >
+            <strong>달릴 수 있음</strong>
+            <span>끝나면 바로 다음 걸 줍니다</span>
+          </button>
+          <button
+            type="button"
+            className={mode === 'minimal' ? 'mode selected' : 'mode'}
+            onClick={() => setMode('minimal')}
+            disabled={disabled}
+          >
+            <strong>다 귀찮음</strong>
+            <span>오늘 딱 하나만 줍니다</span>
+          </button>
+        </div>
+      </section>
+
+      <button
+        type="button"
+        className="primary wide"
+        onClick={handleSubmit}
+        disabled={disabled || tasks.length === 0}
+      >
+        {tasks.length === 0 ? '할 일을 담아주세요' : '다음에 할 것 하나만 받기'}
+      </button>
+    </div>
+  );
+}
