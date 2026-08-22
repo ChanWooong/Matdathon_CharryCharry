@@ -48,14 +48,14 @@
 
 | 영역 | 스택 |
 | --- | --- |
-| 프론트엔드 | React |
-| 백엔드 | Node.js + Express |
-| Node 런타임 | **Azure App Service가 지원하는 LTS 버전으로 고정** (아래 참고) |
+| 프론트엔드 | React 18 + Vite (JavaScript, TS 아님) |
+| 백엔드 | Node.js + Express 4 (ESM) |
+| Node 런타임 | **Node 20 LTS 고정** (Azure App Service 지원 버전) |
 | 클라우드 | **Microsoft Azure (고정 · 타 클라우드 금지)** |
-| 패키지 매니저 | <!-- TODO: npm / yarn / pnpm 중 택1, 팀 전체 통일 필수 --> |
+| 패키지 매니저 | **npm** (팀 전체 통일, yarn/pnpm 금지) |
 | 데이터베이스 | <!-- TODO: 필요해지면 Azure 관리형 서비스로. Azure Database for PostgreSQL 또는 Azure Cosmos DB 후보 --> |
-| 스타일링 | <!-- TODO: 미정 (예: CSS Modules, Tailwind, styled-components) --> |
-| 상태 관리 | <!-- TODO: 미정 (기본은 useState/useContext, 필요할 때만 라이브러리 도입) --> |
+| 스타일링 | 순수 CSS (`client/src/index.css`) <!-- TODO: 필요해지면 팀 합의 후 변경 --> |
+| 상태 관리 | React 내장 훅 (`useState` / `useContext`) <!-- TODO: 정말 필요할 때만 라이브러리 도입 --> |
 
 > 스택이 확정되면 TODO를 지우고 실제 값으로 채워주세요. 확정 전에는 에이전트가 임의로 라이브러리를 고르지 않습니다.
 
@@ -76,82 +76,105 @@
 
 ### Node 런타임 버전 고정
 
-- 로컬과 배포 환경의 Node 버전을 **Azure App Service가 지원하는 LTS 버전**으로 맞춥니다. (지원 목록은 배포 전 Azure 문서에서 확인)
-- `client/package.json`, `server/package.json` 양쪽에 `engines`를 명시합니다.
+- 로컬과 배포 환경의 Node 버전을 **Node 20 LTS**로 맞춥니다. (Azure App Service 지원 런타임)
+- 루트 / `client/` / `server/` 세 `package.json` 모두에 `engines`가 명시되어 있습니다.
   ```json
   "engines": { "node": ">=20 <21" }
   ```
-  <!-- TODO: Azure App Service 지원 목록 확인 후 실제 사용할 LTS 버전으로 확정 -->
-- `.nvmrc`에도 동일한 버전을 적어 팀원 간 로컬 환경을 통일합니다.
+- `.nvmrc`(`20`)로 팀원 간 로컬 환경을 통일합니다. `nvm use` 로 적용하세요.
 - Azure가 지원하지 않는 최신/홀수 버전 Node 기능은 사용하지 않습니다.
+- App Service 런타임 지정 시 `NODE:20-lts` 를 사용합니다.
 
 ---
 
 ## 3. 디렉터리 구조
 
-제안 구조입니다. 실제 구조가 만들어지면 **이 섹션을 실제에 맞게 업데이트**해 주세요.
+실제 레포 구조입니다. 폴더가 추가/변경되면 **이 섹션을 함께 업데이트**해 주세요.
 
 ```
 .
-├── client/              # React 프론트엔드
-│   ├── public/
+├── client/                     # React 프론트엔드 (Vite, JavaScript)
+│   ├── index.html
+│   ├── vite.config.js          # dev proxy: /api → http://localhost:3000
+│   ├── .env.example
 │   └── src/
-│       ├── components/  # 재사용 UI 컴포넌트
-│       ├── pages/       # 라우트 단위 화면
-│       ├── api/         # 백엔드 호출 함수 모음
-│       ├── hooks/       # 커스텀 훅
-│       └── utils/       # 공통 유틸 함수
-├── server/              # Node.js + Express 백엔드
+│       ├── main.jsx            # 진입점
+│       ├── App.jsx             # 루트 컴포넌트 (백엔드 헬스체크 표시)
+│       ├── index.css
+│       ├── api/                # 백엔드 호출 함수 모음 (health.js)
+│       ├── components/         # 재사용 UI 컴포넌트
+│       └── pages/              # 라우트 단위 화면
+├── server/                     # Node.js + Express 백엔드 (ESM)
+│   ├── .env.example
 │   └── src/
-│       ├── routes/      # Express 라우터
-│       ├── controllers/ # 요청 처리 로직
-│       ├── services/    # 비즈니스 로직 (필요할 때만)
-│       ├── models/      # 데이터 모델
-│       └── middlewares/ # 공통 미들웨어
+│       ├── index.js            # 서버 부팅 (process.env.PORT || 3000)
+│       ├── app.js              # Express 앱 구성 (CORS, JSON, 라우터)
+│       ├── routes/             # Express 라우터 (index.js, healthRoutes.js)
+│       ├── controllers/        # 요청 처리 로직 (healthController.js)
+│       ├── middlewares/        # 공통 미들웨어 (errorHandler.js)
+│       └── services/           # 비즈니스 로직 (필요해지면 생성)
+├── package.json                # 루트: concurrently로 client+server 동시 실행
+├── .nvmrc                      # Node 20
+├── .gitignore
 ├── AGENTS.md
 └── README.md
 ```
 
 - 폴더는 **필요해질 때 만듭니다.** 파일 한 개 넣자고 미리 5단계 폴더를 파지 않습니다.
-- `client/`와 `server/`는 각자 독립된 `package.json`을 가집니다.
+- `client/`, `server/`, 그리고 루트가 각각 독립된 `package.json`을 가집니다.
+- 프론트엔드/백엔드 모두 **ESM(`"type": "module"`)** 을 사용합니다. `require` 대신 `import`를 쓰세요.
 
 ---
 
 ## 4. 개발 명령어
 
-아직 확정되지 않았습니다. 형식만 잡아두니, 프로젝트 세팅 후 채워주세요.
+패키지 매니저는 **npm**으로 통일합니다. (yarn / pnpm 사용 금지)
 
-### 프론트엔드 (`client/`)
+### 최초 1회 설치
 
 ```bash
-# 설치
-# TODO: 예) npm install
-
-# 개발 서버 실행
-# TODO: 예) npm run dev   (http://localhost:5173)
-
-# 프로덕션 빌드
-# TODO: 예) npm run build
+# 루트에서 한 번에 (루트 + client + server)
+npm run install:all
 ```
 
-### 백엔드 (`server/`)
+### 개발 서버 실행
 
 ```bash
-# 설치
-# TODO: 예) npm install
+# 루트에서 프론트 + 백엔드 동시 실행 (권장)
+npm run dev
+#   client → http://localhost:5173
+#   server → http://localhost:3000
 
-# 개발 서버 실행
-# TODO: 예) npm run dev   (http://localhost:3000)
+# 개별 실행이 필요할 때
+npm run dev:client
+npm run dev:server
+```
+
+- Vite dev server의 `/api` 요청은 `http://localhost:3000`으로 프록시됩니다. 프론트에서 CORS 걱정 없이 `/api/...`로 호출하세요.
+
+### 빌드 / 프로덕션 실행
+
+```bash
+# 프론트엔드 프로덕션 빌드 → client/dist
+npm run build
+
+# 백엔드 프로덕션 실행 (Azure App Service의 시작 명령과 동일)
+npm start
 ```
 
 ### 환경 변수
 
 ```bash
-# TODO: .env.example 파일을 만들고 필요한 키 목록을 적어주세요.
-# 실제 .env 는 절대 커밋하지 않습니다. (.gitignore 확인)
-# 배포 환경에서는 .env 대신 Azure App Service의 Application Settings /
-# Static Web Apps의 환경 변수(구성)에 값을 등록합니다.
+# 각 .env.example 을 복사해서 사용합니다. 실제 .env 는 커밋하지 않습니다.
+cp server/.env.example server/.env
+cp client/.env.example client/.env
+
+# server: PORT, CORS_ORIGIN
+# client: VITE_API_BASE_URL (로컬은 비워두면 Vite proxy가 처리)
 ```
+
+> 배포 환경에서는 `.env` 대신 **Azure App Service의 Application Settings** /
+> **Static Web Apps의 환경 변수(구성)** 에 값을 등록합니다.
 
 ### 배포 (Azure)
 
