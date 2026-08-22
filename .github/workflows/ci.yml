@@ -1,0 +1,40 @@
+name: Validate application
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+
+      - name: Install JavaScript dependencies
+        run: npm ci && npm --prefix client ci
+
+      - name: Install Python dependencies
+        run: python -m venv server/.venv && server/.venv/bin/pip install -r server/requirements.txt
+
+      - name: Run backend contract tests
+        run: npm test
+
+      - name: Build frontend
+        run: npm run build

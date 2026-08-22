@@ -7,6 +7,7 @@ os.environ['AGENT_MODE'] = 'rules'
 
 from app.agents.orchestrator import apply_decision, run_pipeline, to_card
 from app.agents.planner_agent import run_planner
+from app.agents.validation_workflow import run_validation_workflow
 from app.routers.sessions import _ensure_pipeline, _pipeline_tasks
 from app.services import carryover_store, session_store
 
@@ -92,6 +93,23 @@ class PipelineTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(max_active, 3)
         self.assertEqual(result['source'], 'Copilot')
         self.assertEqual([action['taskId'] for action in result['actions']], [task['id'] for task in tasks])
+
+    async def test_agent_framework_validation_workflow_enforces_contract(self):
+        actions = [
+            {
+                'id': 'action_1',
+                'taskId': 'task_1',
+                'taskTitle': '보고서',
+                'title': '제목과 개요 3줄 적기',
+                'order': 0,
+                'status': 'pending',
+            }
+        ]
+
+        result = await run_validation_workflow(actions)
+
+        self.assertTrue(result['critic']['approved'])
+        self.assertLessEqual(result['estimate']['estimates'][0]['minutes'], 15)
 
 
 if __name__ == '__main__':

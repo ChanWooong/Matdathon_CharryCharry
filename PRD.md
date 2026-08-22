@@ -69,7 +69,7 @@ graph TD
 
 ### 오케스트레이션 패턴 4가지 (Agent Framework 어필)
 
-1. **병렬 Fan-out/Fan-in** — 독립 작업 묶음을 최대 3개 Copilot Planner로 동시에 분해 후 원래 순서로 통합
+1. **병렬 Fan-out/Fan-in** — 독립 작업 묶음을 최대 3개 Copilot Planner로 동시에 분해하고, Agent Framework WorkflowBuilder가 추정·계약 검사를 병렬 실행 후 Critic으로 통합
 2. **Critic 루프** — 자기 검증·재계획 (환각 완화 사례로도 어필)
 3. **도구 호출** — `get_time_context()`, `get_task_history()`, `record_decision()` — 모델이 추측하지 않고 사실을 조회
 4. **동적 핸드오프** — 사용자 반응에 따라 Orchestrator가 Coach로 라우팅
